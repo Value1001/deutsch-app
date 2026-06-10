@@ -463,6 +463,8 @@ async function addWordEv(el) {
     catch (e) { toast(esc(e.message)); }
   }
   el.classList.remove('loading');
+  // ИИ мог склеить отделяемый глагол (mach + aus → ausmachen) — проверяем дубль ещё раз
+  if (Store.hasMyWord(card.de)) { toast('«' + esc(card.de) + '» уже в Моих словах'); return; }
   el.classList.add('added');
   Store.addMyWord(card);
   toast('⭐ ' + esc(card.de) + ' — добавлено в Мои слова');
