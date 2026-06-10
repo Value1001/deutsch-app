@@ -1,5 +1,5 @@
 // Офлайн-режим: кэшируем оболочку приложения целиком
-const VERSION = 'deutsch-v2';
+const VERSION = 'deutsch-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './js/data.js',
   './js/storage.js',
   './js/srs.js',
+  './js/ai.js',
   './js/app.js',
   './icons/icon.svg',
   './icons/icon-maskable.svg',

@@ -34,6 +34,8 @@ function route() {
   else if (page === 'cards') renderDecks();
   else if (page === 'deck') startDeck(arg);
   else if (page === 'progress') renderProgress();
+  else if (page === 'settings') renderSettings();
+  else if (page === 'writing') arg ? renderWritingTask(arg) : renderWriting();
   else renderHome();
 }
 window.addEventListener('hashchange', route);
@@ -47,7 +49,8 @@ function renderHome() {
   let next = active.find(u => Store.unitProgress(u) < 1) || active[0];
 
   view.innerHTML = `
-    <h1>Hallo, Valentina! 👋</h1>
+    <div class="row"><h1 class="grow">Hallo, Valentina! 👋</h1>
+      <a href="#/settings" style="font-size:22px;text-decoration:none" aria-label="Настройки">⚙️</a></div>
     <div class="statgrid">
       <div class="stat"><div class="num">${streak}</div><div class="lbl">дней подряд</div></div>
       <div class="stat"><div class="num">${due}</div><div class="lbl">карточек ждут</div></div>
@@ -59,6 +62,7 @@ function renderHome() {
       <div class="progressbar"><div style="width:${Math.round(Store.unitProgress(next) * 100)}%"></div></div>
     </div>
     <a class="btn" href="#/quiz/warmup">🔥 Разминка: спряжение (3 мин)</a>
+    <a class="btn secondary" href="#/writing">✍️ Письмо с проверкой ИИ</a>
     ${due > 0 ? `<a class="btn secondary" href="#/cards">🃏 Повторить карточки (${due})</a>` : ''}
     ${errCount > 0 ? `<a class="btn ghost" href="#/mistakes">🩹 Работа над ошибками (${errCount})</a>` : ''}
     <p class="sub mt">Юниты 1–4 зачтены по результатам теста 10.06.2026. Твои цели сейчас: аккузатив → отделяемые глаголы → датив.</p>`;
@@ -238,10 +242,103 @@ function renderQuizDone() {
       <h1>${pct}%</h1>
       <p class="sub">${quiz.correct} из ${quiz.items.length} · ${msg}</p>
       <div class="mt">
-        <button class="btn" onclick="startQuiz('${quiz.setId || 'warmup'}')" ${quiz.mistakes ? 'style="display:none"' : ''}>Ещё раз</button>
+        <button class="btn" onclick="startQuiz('${quiz.setId || 'warmup'}')" ${quiz.mistakes || quiz.ai ? 'style="display:none"' : ''}>Ещё раз</button>
+        ${!quiz.ai && !quiz.mistakes && quiz.setId && quiz.setId !== 'warmup' && AI.enabled()
+          ? `<button class="btn secondary" onclick="startAiQuiz('${quiz.setId}')">🤖 Ещё 5 новых заданий от ИИ</button>` : ''}
         <a class="btn secondary" href="${quiz.unit ? '#/unit/' + quiz.unit.id : '#/home'}">Готово</a>
       </div>
+      <div id="ai-status"></div>
     </div>`;
+}
+
+async function startAiQuiz(setId) {
+  const found = findSet(setId);
+  if (!found) return;
+  const st = document.getElementById('ai-status');
+  st.innerHTML = '<p class="sub mt">🤖 Генерирую новые задания…</p>';
+  try {
+    const samples = found.set.items.filter(i => i.type === 'mc').slice(0, 3)
+      .map(i => ({ q: i.q, opts: i.opts, a: i.a, expl: i.expl }));
+    const items = await AI.genExercises(found.set.title, samples);
+    quiz = { setId: null, ai: true, unit: found.unit, title: 'ИИ: ' + found.set.title, items, i: 0, correct: 0, mistakes: false };
+    renderQuestion();
+  } catch (e) {
+    st.innerHTML = `<div class="feedback bad">${esc(e.message)}</div>`;
+  }
+}
+
+/* ---------- настройки ---------- */
+function renderSettings() {
+  const k = AI.key();
+  view.innerHTML = `
+    <a href="#/home" class="sub">← Главная</a>
+    <h1>Настройки</h1>
+    <div class="card">
+      <h2 style="margin-top:0">🤖 ИИ-функции (OpenAI)</h2>
+      <p class="sub">Ключ хранится только на этом телефоне (localStorage) и отправляется только напрямую на api.openai.com. В интернете и в коде приложения его нет.</p>
+      <input class="typer mt" id="api-key" type="password" placeholder="sk-…" value="${esc(k)}" autocomplete="off">
+      <button class="btn mt" onclick="saveKey()">Сохранить ключ</button>
+      ${k ? '<button class="btn ghost" onclick="AI.setKey(\'\');renderSettings()">Удалить ключ с устройства</button>' : ''}
+      <p class="sub mt">${k ? '✅ Ключ сохранён — письмо и генерация заданий включены.' : 'Создай ключ на platform.openai.com → API keys. Поставь там же месячный лимит расходов ($2–3 хватит с запасом).'}</p>
+    </div>`;
+}
+
+function saveKey() {
+  const v = document.getElementById('api-key').value.trim();
+  AI.setKey(v);
+  renderSettings();
+}
+
+/* ---------- письмо ---------- */
+function renderWriting() {
+  view.innerHTML = `
+    <a href="#/home" class="sub">← Главная</a>
+    <h1>✍️ Письмо</h1>
+    ${AI.enabled() ? '<p class="sub">Пиши по-немецки как получится — ИИ исправит и объяснит ошибки по-русски. Это главная тренировка перед экзаменом.</p>'
+      : '<div class="feedback bad">Для проверки письма нужен ключ OpenAI — добавь его в <a href="#/settings">настройках ⚙️</a>. Задания можно посмотреть и без него.</div>'}
+    ${WRITING_TASKS.map(w => `<div class="card tappable" onclick="location.hash='#/writing/${w.id}'">
+      <b>${esc(w.title)}</b><br><span class="sub">${esc(w.task)}</span>
+    </div>`).join('')}`;
+}
+
+function renderWritingTask(id) {
+  const w = WRITING_TASKS.find(x => x.id === id);
+  if (!w) { location.hash = '#/writing'; return; }
+  view.innerHTML = `
+    <a href="#/writing" class="sub">← Все задания</a>
+    <h1>${esc(w.title)}</h1>
+    <div class="card">${esc(w.task)}</div>
+    <textarea class="typer" id="writing-text" rows="6" style="resize:vertical; min-height:140px"
+      placeholder="Schreib hier auf Deutsch…"></textarea>
+    <div class="umlauts">${['ä', 'ö', 'ü', 'ß'].map(c =>
+      `<button onclick="insertWChar('${c}')">${c}</button>`).join('')}</div>
+    <button class="btn mt" id="check-writing" onclick="checkWriting('${w.id}')" ${AI.enabled() ? '' : 'disabled'}>
+      ${AI.enabled() ? 'Проверить ✨' : 'Нужен ключ в настройках ⚙️'}</button>
+    <div id="writing-result"></div>`;
+}
+
+function insertWChar(c) {
+  const t = document.getElementById('writing-text');
+  t.value += c;
+  t.focus();
+}
+
+async function checkWriting(id) {
+  const w = WRITING_TASKS.find(x => x.id === id);
+  const text = document.getElementById('writing-text').value.trim();
+  if (!text) return;
+  const btn = document.getElementById('check-writing');
+  const out = document.getElementById('writing-result');
+  btn.disabled = true;
+  out.innerHTML = '<p class="sub mt">🤖 Проверяю…</p>';
+  try {
+    const res = await AI.checkWriting(w.task, text);
+    Store.touchToday();
+    out.innerHTML = `<div class="card mt" style="white-space:pre-wrap">${esc(res)}</div>`;
+  } catch (e) {
+    out.innerHTML = `<div class="feedback bad mt">${esc(e.message)}</div>`;
+  }
+  btn.disabled = false;
 }
 
 /* ---------- карточки ---------- */
