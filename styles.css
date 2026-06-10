@@ -213,3 +213,34 @@ input.typer.bad { border-color: var(--red); background: var(--red-soft); }
 .center { text-align: center; }
 .mt { margin-top: 16px; }
 .big-emoji { font-size: 48px; margin: 20px 0 8px; }
+
+/* тапаемые слова во фразах */
+.word { border-bottom: 1.5px dashed var(--accent); cursor: pointer; }
+.word.loading { opacity: .4; }
+.word.added { background: var(--green-soft); border-bottom-color: var(--green); border-radius: 4px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 12px; }
+.chips .badge { text-decoration: none; padding: 6px 12px; }
+
+/* чат на карточке */
+#chat-msgs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.chat-msg { padding: 10px 12px; border-radius: 12px; font-size: 14px; white-space: pre-wrap; max-width: 92%; }
+.chat-msg.me { background: var(--accent-soft); color: var(--accent); align-self: flex-end; }
+.chat-msg.ai { background: var(--bg); align-self: flex-start; }
+
+.toast {
+  position: fixed;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 99px;
+  font-size: 14px;
+  z-index: 30;
+  white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

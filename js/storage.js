@@ -11,6 +11,7 @@ const Store = {
     this.data.srs = this.data.srs || {};         // cardId -> {iv, ease, due, reps}
     this.data.errors = this.data.errors || {};   // qId -> {count, unitId, setId, idx}
     this.data.days = this.data.days || [];       // 'YYYY-MM-DD' дни активности
+    this.data.myWords = this.data.myWords || []; // личная колода: {de, pl, ru}
     return this.data;
   },
 
@@ -40,6 +41,14 @@ const Store = {
   },
 
   lessonRead(unitId) { this.data.lessons[unitId] = true; this.touchToday(); this.save(); },
+
+  hasMyWord(de) {
+    const n = de.toLowerCase();
+    return this.data.myWords.some(w => w.de.toLowerCase() === n ||
+      w.de.toLowerCase().replace(/^(der|die|das) /, '') === n);
+  },
+
+  addMyWord(card) { this.data.myWords.push(card); this.touchToday(); this.save(); },
 
   addError(qId, meta) {
     const e = this.data.errors[qId] || { count: 0, ...meta };

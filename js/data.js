@@ -249,9 +249,18 @@ const WARMUP = {
   ],
 };
 
+// Грамматические темы — для ссылок-чипов из карточек на уроки
+const TOPICS = {
+  akk: { name: 'аккузатив', unit: 'u5' },
+  dat: { name: 'датив', unit: 'u7' },
+  modal: { name: 'модальные глаголы', unit: 'u6' },
+  sep: { name: 'отделяемые глаголы', unit: 'u6' },
+  imp: { name: 'императив', unit: 'u12' },
+};
+
 // Словарь: слово учится с артиклем и множественным числом
 const DECKS = [
-  { id: 'haus', title: 'Дом и быт', cards: [
+  { id: 'haus', title: 'Дом и быт', cat: 'words', cards: [
     { de: 'der Tisch', pl: 'die Tische', ru: 'стол' },
     { de: 'der Stuhl', pl: 'die Stühle', ru: 'стул' },
     { de: 'das Bett', pl: 'die Betten', ru: 'кровать' },
@@ -271,7 +280,7 @@ const DECKS = [
     { de: 'die Wand', pl: 'die Wände', ru: 'стена' },
     { de: 'der Mülleimer', pl: 'die Mülleimer', ru: 'мусорное ведро' },
   ]},
-  { id: 'essen', title: 'Еда и напитки', cards: [
+  { id: 'essen', title: 'Еда и напитки', cat: 'words', cards: [
     { de: 'das Brot', pl: 'die Brote', ru: 'хлеб' },
     { de: 'der Käse', pl: '—', ru: 'сыр' },
     { de: 'der Apfel', pl: 'die Äpfel', ru: 'яблоко' },
@@ -291,7 +300,7 @@ const DECKS = [
     { de: 'das Abendessen', pl: '—', ru: 'ужин' },
     { de: 'der Kuchen', pl: 'die Kuchen', ru: 'пирог, торт' },
   ]},
-  { id: 'stadt', title: 'Город и транспорт', cards: [
+  { id: 'stadt', title: 'Город и транспорт', cat: 'words', cards: [
     { de: 'die Stadt', pl: 'die Städte', ru: 'город' },
     { de: 'die Straße', pl: 'die Straßen', ru: 'улица' },
     { de: 'der Bus', pl: 'die Busse', ru: 'автобус' },
@@ -309,7 +318,7 @@ const DECKS = [
     { de: 'die Kirche', pl: 'die Kirchen', ru: 'церковь' },
     { de: 'das Büro', pl: 'die Büros', ru: 'офис (не «office»!)' },
   ]},
-  { id: 'verben', title: 'Глаголы дня', cards: [
+  { id: 'verben', title: 'Глаголы дня', cat: 'words', cards: [
     { de: 'aufstehen', pl: 'отделяемый: ich stehe auf', ru: 'вставать' },
     { de: 'frühstücken', pl: 'ich frühstücke', ru: 'завтракать' },
     { de: 'arbeiten', pl: 'du arbeitest', ru: 'работать' },
@@ -323,7 +332,7 @@ const DECKS = [
     { de: 'tanzen', pl: 'ich tanze', ru: 'танцевать' },
     { de: 'anfangen', pl: 'отделяемый: es fängt an', ru: 'начинать(ся)' },
   ]},
-  { id: 'pmz', title: '📋 ПМЖ и бюрократия', cards: [
+  { id: 'pmz', title: '📋 ПМЖ и бюрократия', cat: 'words', cards: [
     { de: 'die Ausländerbehörde', pl: 'die Ausländerbehörden', ru: 'ведомство по делам иностранцев' },
     { de: 'der Aufenthaltstitel', pl: 'die Aufenthaltstitel', ru: 'вид на жительство (документ)' },
     { de: 'die Niederlassungserlaubnis', pl: '—', ru: 'разрешение на ПМЖ' },
@@ -349,7 +358,7 @@ const DECKS = [
     { de: 'unterschreiben', pl: 'ich unterschreibe', ru: 'подписывать' },
     { de: 'die Gebühr', pl: 'die Gebühren', ru: 'пошлина, сбор' },
   ]},
-  { id: 'kueche', title: '🍳 Кухня и готовка', cards: [
+  { id: 'kueche', title: '🍳 Кухня и готовка', cat: 'words', cards: [
     { de: 'schneiden', pl: 'ich schneide', ru: 'резать' },
     { de: 'braten', pl: 'er brät (a→ä)', ru: 'жарить' },
     { de: 'backen', pl: 'ich backe', ru: 'печь, выпекать' },
@@ -375,29 +384,29 @@ const DECKS = [
     { de: 'die Kartoffel', pl: 'die Kartoffeln', ru: 'картофель' },
     { de: 'die Spülmaschine', pl: 'die Spülmaschinen', ru: 'посудомоечная машина' },
   ]},
-  { id: 'paar', title: '💬 Фразы для двоих', cards: [
-    { de: 'Kannst du bitte das Fenster aufmachen?', pl: 'aufmachen — открывать', ru: 'Можешь открыть окно?' },
-    { de: 'Mach bitte das Fenster zu!', pl: 'zumachen — закрывать', ru: 'Закрой, пожалуйста, окно!' },
-    { de: 'Bringst du mir einen Tee?', pl: 'mir — датив!', ru: 'Принесёшь мне чай?' },
-    { de: 'Was willst du heute Abend schauen?', pl: 'инфинитив в конце', ru: 'Что хочешь сегодня посмотреть?' },
-    { de: 'Was gibt’s zum Abendessen?', pl: 'es gibt + Akk', ru: 'Что на ужин?' },
-    { de: 'Wollen wir zusammen kochen?', pl: 'Wollen wir…? = давай…?', ru: 'Давай готовить вместе?' },
-    { de: 'Kannst du den Tisch decken?', pl: 'den Tisch decken', ru: 'Накроешь на стол?' },
-    { de: 'Ich habe Hunger.', pl: 'досл. «имею голод»', ru: 'Я голодная.' },
-    { de: 'Ich habe Durst.', pl: '', ru: 'Я хочу пить.' },
-    { de: 'Mir ist kalt.', pl: 'НЕ «ich bin kalt»!', ru: 'Мне холодно.' },
-    { de: 'Mir ist warm.', pl: '', ru: 'Мне жарко.' },
-    { de: 'Das schmeckt so lecker!', pl: 'schmecken + Dat', ru: 'Это так вкусно!' },
+  { id: 'paar', title: '💬 Фразы для двоих', cat: 'phrases', cards: [
+    { de: 'Kannst du bitte das Fenster aufmachen?', pl: 'aufmachen — открывать', ru: 'Можешь открыть окно?', topics: ['modal', 'sep'] },
+    { de: 'Mach bitte das Fenster zu!', pl: 'zumachen — закрывать', ru: 'Закрой, пожалуйста, окно!', topics: ['imp', 'sep'] },
+    { de: 'Bringst du mir einen Tee?', pl: 'mir — датив!', ru: 'Принесёшь мне чай?', topics: ['dat', 'akk'] },
+    { de: 'Was willst du heute Abend schauen?', pl: 'инфинитив в конце', ru: 'Что хочешь сегодня посмотреть?', topics: ['modal'] },
+    { de: 'Was gibt’s zum Abendessen?', pl: 'es gibt + Akk', ru: 'Что на ужин?', topics: ['akk'] },
+    { de: 'Wollen wir zusammen kochen?', pl: 'Wollen wir…? = давай…?', ru: 'Давай готовить вместе?', topics: ['modal'] },
+    { de: 'Kannst du den Tisch decken?', pl: 'den Tisch decken', ru: 'Накроешь на стол?', topics: ['modal', 'akk'] },
+    { de: 'Ich habe Hunger.', pl: 'досл. «имею голод»', ru: 'Я голодная.', topics: ['akk'] },
+    { de: 'Ich habe Durst.', pl: '', ru: 'Я хочу пить.', topics: ['akk'] },
+    { de: 'Mir ist kalt.', pl: 'НЕ «ich bin kalt»!', ru: 'Мне холодно.', topics: ['dat'] },
+    { de: 'Mir ist warm.', pl: '', ru: 'Мне жарко.', topics: ['dat'] },
+    { de: 'Das schmeckt so lecker!', pl: 'schmecken + Dat', ru: 'Это так вкусно!', topics: ['dat'] },
     { de: 'Schatz, wo ist mein Handy?', pl: 'Schatz = «сокровище»', ru: 'Дорогой, где мой телефон?' },
-    { de: 'Mach bitte die Musik leiser!', pl: 'leiser — потише', ru: 'Сделай музыку потише!' },
-    { de: 'Mach bitte das Licht aus!', pl: 'ausmachen — выключать', ru: 'Выключи, пожалуйста, свет!' },
-    { de: 'Hilf mir bitte in der Küche!', pl: 'Hilf! + mir (Dat)', ru: 'Помоги мне на кухне!' },
-    { de: 'Wollen wir spazieren gehen?', pl: '', ru: 'Пойдём прогуляемся?' },
+    { de: 'Mach bitte die Musik leiser!', pl: 'leiser — потише', ru: 'Сделай музыку потише!', topics: ['imp'] },
+    { de: 'Mach bitte das Licht aus!', pl: 'ausmachen — выключать', ru: 'Выключи, пожалуйста, свет!', topics: ['imp', 'sep'] },
+    { de: 'Hilf mir bitte in der Küche!', pl: 'Hilf! + mir (Dat)', ru: 'Помоги мне на кухне!', topics: ['imp', 'dat'] },
+    { de: 'Wollen wir spazieren gehen?', pl: '', ru: 'Пойдём прогуляемся?', topics: ['modal'] },
     { de: 'Ich bin gleich fertig.', pl: 'gleich — сейчас, скоро', ru: 'Я почти готова.' },
-    { de: 'Kannst du mich abholen?', pl: 'abholen — забирать', ru: 'Можешь меня забрать?' },
-    { de: 'Ich liebe dich.', pl: 'lieben + Akk: dich', ru: 'Я тебя люблю.' },
+    { de: 'Kannst du mich abholen?', pl: 'abholen — забирать', ru: 'Можешь меня забрать?', topics: ['modal', 'sep', 'akk'] },
+    { de: 'Ich liebe dich.', pl: 'lieben + Akk: dich', ru: 'Я тебя люблю.', topics: ['akk'] },
   ]},
-  { id: 'cases', title: '⚖️ Падежи: предлоги и глаголы', isCase: true, cards: [
+  { id: 'cases', title: '⚖️ Падежи: предлоги и глаголы', cat: 'phrases', isCase: true, cards: [
     { de: 'Dativ', ru: 'mit + ?', pl: 'mit dem Bus' },
     { de: 'Akkusativ', ru: 'für + ?', pl: 'für den Vater, für mich' },
     { de: 'Akkusativ', ru: 'ohne + ?', pl: 'ohne den Schlüssel' },

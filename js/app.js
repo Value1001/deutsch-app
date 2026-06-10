@@ -342,32 +342,48 @@ async function checkWriting(id) {
 }
 
 /* ---------- карточки ---------- */
+function myDeck() {
+  return { id: 'my', title: '⭐ Мои слова', cat: 'words', cards: Store.data.myWords };
+}
+function allDecks() { return DECKS.concat([myDeck()]); }
+
+function deckCard(d) {
+  const q = SRS.queue(d).length;
+  const learned = d.cards.filter((c, i) => {
+    const s = Store.data.srs[SRS.cardId(d.id, i)];
+    return s && s.iv >= 7;
+  }).length;
+  return `<div class="card tappable" onclick="location.hash='#/deck/${d.id}'">
+    <div class="row"><div class="grow"><b>${esc(d.title)}</b><br>
+    <span class="sub">${d.cards.length} карточек · выучено ${learned}</span></div>
+    ${q ? `<span class="badge">${q} ждут</span>` : '<span class="badge done">✓</span>'}</div>
+  </div>`;
+}
+
 function renderDecks() {
-  view.innerHTML = '<h1>Карточки</h1><p class="sub">Слова возвращаются по алгоритму интервального повторения: сложные — чаще, лёгкие — реже.</p>' +
-    DECKS.map(d => {
-      const q = SRS.queue(d).length;
-      const learned = d.cards.filter((c, i) => {
-        const s = Store.data.srs[SRS.cardId(d.id, i)];
-        return s && s.iv >= 7;
-      }).length;
-      return `<div class="card tappable" onclick="location.hash='#/deck/${d.id}'">
-        <div class="row"><div class="grow"><b>${esc(d.title)}</b><br>
-        <span class="sub">${d.cards.length} карточек · выучено ${learned}</span></div>
-        ${q ? `<span class="badge">${q} ждут</span>` : '<span class="badge done">✓</span>'}</div>
-      </div>`;
-    }).join('');
+  const my = myDeck();
+  view.innerHTML = `<h1>Карточки</h1>
+    <p class="sub">Карточки возвращаются по алгоритму интервального повторения: сложные — чаще, лёгкие — реже.</p>
+    <h2>Слова</h2>
+    ${DECKS.filter(d => d.cat === 'words').map(deckCard).join('')}
+    ${my.cards.length ? deckCard(my)
+      : '<div class="card" style="opacity:.7"><b>⭐ Мои слова</b><br><span class="sub">Пока пусто. Открой колоду с фразами и нажми на любое слово в немецкой фразе — оно появится здесь.</span></div>'}
+    <h2>Фразы и грамматика</h2>
+    ${DECKS.filter(d => d.cat === 'phrases').map(deckCard).join('')}`;
 }
 
 let session = null;
+let cardChat = null;
 
 function startDeck(deckId) {
-  const deck = DECKS.find(d => d.id === deckId);
-  if (!deck) { location.hash = '#/cards'; return; }
-  session = { deck, queue: SRS.queue(deck), done: 0, flipped: false };
+  const deck = deckId === 'my' ? myDeck() : DECKS.find(d => d.id === deckId);
+  if (!deck || !deck.cards.length) { location.hash = '#/cards'; return; }
+  session = { deck, queue: SRS.queue(deck), done: 0 };
   renderCard();
 }
 
 function renderCard() {
+  cardChat = { messages: [] };
   if (!session.queue.length) {
     view.innerHTML = `<div class="center"><div class="big-emoji">🎉</div>
       <h1>Готово!</h1><p class="sub">Повторено карточек: ${session.done}. Возвращайся, когда подойдёт время повторения.</p>
@@ -376,9 +392,16 @@ function renderCard() {
   }
   const { card } = session.queue[0];
   const isCase = session.deck.isCase;
-  const front = isCase ? card.ru : card.ru;
-  const backMain = card.de;
+  const isPhrase = session.deck.id === 'paar';
+  // во фразах каждое слово можно тапнуть и добавить в «Мои слова»
+  const backMain = isPhrase
+    ? card.de.split(' ').map(w =>
+        `<span class="word" data-w="${esc(w).replace(/"/g, '&quot;')}" onclick="event.stopPropagation();addWordEv(this)">${esc(w)}</span>`
+      ).join(' ')
+    : esc(card.de);
   const backExtra = card.pl && card.pl !== '—' ? card.pl : '';
+  const chips = (card.topics || []).map(t => TOPICS[t]).filter(Boolean).map(t =>
+    `<a class="badge" href="#/unit/${t.unit}">📖 ${t.name}</a>`).join(' ');
   view.innerHTML = `
     <div class="quiz-top">
       <a class="close" href="#/cards">✕</a>
@@ -387,24 +410,100 @@ function renderCard() {
     </div>
     <p class="sub">${esc(session.deck.title)}</p>
     <div class="flashcard" id="fc" onclick="flipCard()">
-      <div class="front">${esc(front)}</div>
+      <div class="front">${esc(card.ru)}</div>
       <div id="fc-back" style="display:none">
-        <div class="back">${esc(backMain)}</div>
+        <div class="back">${backMain}</div>
         ${backExtra ? `<div class="extra">${esc(backExtra)}</div>` : ''}
       </div>
-      <div class="hint" id="fc-hint">${isCase ? 'какой падеж? — нажми, чтобы проверить' : 'скажи по-немецки (с артиклем!) — нажми, чтобы проверить'}</div>
+      <div class="hint" id="fc-hint">${isCase ? 'какой падеж? — нажми, чтобы проверить' : 'скажи по-немецки — нажми, чтобы проверить'}</div>
     </div>
-    <div class="grade-row" id="grades" style="visibility:hidden">
-      <button class="btn again" onclick="gradeCard(0)">Снова<br><small>&lt;10 мин</small></button>
-      <button class="btn good" onclick="gradeCard(1)">Хорошо</button>
-      <button class="btn easy" onclick="gradeCard(2)">Легко</button>
-    </div>`;
+    <div id="postflip" style="visibility:hidden">
+      ${chips ? `<div class="chips">${chips}</div>` : ''}
+      ${isPhrase ? '<p class="sub center" style="margin-bottom:10px">нажми на слово во фразе, чтобы добавить его в ⭐ Мои слова</p>' : ''}
+      <div class="grade-row">
+        <button class="btn again" onclick="gradeCard(0)">Снова<br><small>&lt;10 мин</small></button>
+        <button class="btn good" onclick="gradeCard(1)">Хорошо</button>
+        <button class="btn easy" onclick="gradeCard(2)">Легко</button>
+      </div>
+      ${AI.enabled() ? `
+      <button class="btn ghost mt" id="ask-btn" onclick="toggleChat()">🤖 Спросить про эту карточку</button>
+      <div class="card" id="chat-box" style="display:none">
+        <div id="chat-msgs"></div>
+        <input class="typer" id="chat-input" placeholder="Почему здесь mir? Можно ли сказать…?"
+          onkeydown="if(event.key==='Enter')sendChat()">
+        <button class="btn mt" id="chat-send" onclick="sendChat()">Спросить</button>
+      </div>` : ''}
+    </div>
+    <div id="toast"></div>`;
 }
 
 function flipCard() {
   document.getElementById('fc-back').style.display = '';
   document.getElementById('fc-hint').style.display = 'none';
-  document.getElementById('grades').style.visibility = 'visible';
+  document.getElementById('postflip').style.visibility = 'visible';
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.innerHTML = `<div class="toast">${msg}</div>`;
+  setTimeout(() => { t.innerHTML = ''; }, 2500);
+}
+
+/* --- тап по слову во фразе → в «Мои слова» --- */
+async function addWordEv(el) {
+  const raw = el.dataset.w.replace(/[.,!?…«»"’']/g, '').trim();
+  if (!raw || el.classList.contains('added')) return;
+  if (Store.hasMyWord(raw)) { toast('«' + esc(raw) + '» уже в Моих словах'); return; }
+  const phrase = session.queue[0].card.de;
+  el.classList.add('loading');
+  let card = { de: raw, pl: 'из фразы: ' + phrase, ru: '(перевод добавится при повторении с ИИ)' };
+  if (AI.enabled()) {
+    try { card = await AI.lookupWord(raw, phrase); }
+    catch (e) { toast(esc(e.message)); }
+  }
+  el.classList.remove('loading');
+  el.classList.add('added');
+  Store.addMyWord(card);
+  toast('⭐ ' + esc(card.de) + ' — добавлено в Мои слова');
+}
+
+/* --- чат на карточке --- */
+function toggleChat() {
+  const box = document.getElementById('chat-box');
+  box.style.display = box.style.display === 'none' ? '' : 'none';
+  if (box.style.display === '') document.getElementById('chat-input').focus();
+}
+
+function renderChatMsgs(typing) {
+  const c = document.getElementById('chat-msgs');
+  c.innerHTML = cardChat.messages.map(m =>
+    `<div class="chat-msg ${m.role === 'user' ? 'me' : 'ai'}">${esc(m.content)}</div>`).join('') +
+    (typing ? '<div class="chat-msg ai">…</div>' : '');
+  c.scrollTop = c.scrollHeight;
+}
+
+async function sendChat() {
+  const inp = document.getElementById('chat-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  const { card } = session.queue[0];
+  inp.value = '';
+  cardChat.messages.push({ role: 'user', content: text });
+  renderChatMsgs(true);
+  document.getElementById('chat-send').disabled = true;
+  try {
+    const sys = `Ты — преподаватель немецкого для русскоязычной студентки уровня A1 (знает презенс, аккузатив, датив, модальные и отделяемые глаголы, императив — не используй грамматику сильно выше). Она смотрит карточку:
+Немецкий: ${card.de}
+Перевод: ${card.ru}${card.pl && card.pl !== '—' ? '\nЗаметка: ' + card.pl : ''}
+Отвечай по-русски, коротко (3–6 предложений), с примерами на немецком. Если она предлагает свой вариант фразы — честно скажи, правильный ли он, и почему.`;
+    const reply = await AI.chat([{ role: 'system', content: sys }, ...cardChat.messages]);
+    cardChat.messages.push({ role: 'assistant', content: reply });
+  } catch (e) {
+    cardChat.messages.push({ role: 'assistant', content: '⚠️ ' + e.message });
+  }
+  document.getElementById('chat-send').disabled = false;
+  renderChatMsgs(false);
 }
 
 function gradeCard(g) {

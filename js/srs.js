@@ -45,7 +45,8 @@ const SRS = {
   dueCount() {
     const now = Date.now();
     let n = 0;
-    DECKS.forEach(d => d.cards.forEach((c, i) => {
+    const decks = typeof allDecks === 'function' ? allDecks() : DECKS;
+    decks.forEach(d => d.cards.forEach((c, i) => {
       const s = Store.data.srs[this.cardId(d.id, i)];
       if (s && s.due <= now) n++;
     }));
