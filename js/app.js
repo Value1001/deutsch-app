@@ -1,0 +1,360 @@
+Store.load();
+
+const view = document.getElementById('view');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function findSet(setId) {
+  if (setId === 'warmup') return { set: WARMUP, unit: null };
+  for (const u of UNITS) {
+    if (!u.sets) continue;
+    for (const s of u.sets) if (s.id === setId) return { set: s, unit: u };
+  }
+  return null;
+}
+
+function gapify(q) {
+  return q.replace(/___/g, '<span class="gap">&nbsp;</span>');
+}
+
+/* ---------- router ---------- */
+function route() {
+  const hash = location.hash || '#/home';
+  const [_, page, arg, arg2] = hash.split('/');
+  document.querySelectorAll('#tabbar a').forEach(a => {
+    a.classList.toggle('active', hash.startsWith('#/' + a.dataset.tab) ||
+      (a.dataset.tab === 'units' && (page === 'unit' || page === 'quiz')) ||
+      (a.dataset.tab === 'cards' && page === 'deck'));
+  });
+  window.scrollTo(0, 0);
+  if (page === 'home') renderHome();
+  else if (page === 'units') renderUnits();
+  else if (page === 'unit') renderUnit(arg);
+  else if (page === 'quiz') startQuiz(arg);
+  else if (page === 'mistakes') startMistakes();
+  else if (page === 'cards') renderDecks();
+  else if (page === 'deck') startDeck(arg);
+  else if (page === 'progress') renderProgress();
+  else renderHome();
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- главная ---------- */
+function renderHome() {
+  const due = SRS.dueCount();
+  const streak = Store.streak();
+  const errCount = Object.values(Store.data.errors).reduce((a, e) => a + Math.min(e.count, 3), 0);
+  const active = UNITS.filter(u => u.status === 'active');
+  let next = active.find(u => Store.unitProgress(u) < 1) || active[0];
+
+  view.innerHTML = `
+    <h1>Hallo, Valentina! 👋</h1>
+    <div class="statgrid">
+      <div class="stat"><div class="num">${streak}</div><div class="lbl">дней подряд</div></div>
+      <div class="stat"><div class="num">${due}</div><div class="lbl">карточек ждут</div></div>
+      <div class="stat"><div class="num">${SRS.learnedCount()}</div><div class="lbl">слов выучено</div></div>
+    </div>
+    <div class="card tappable" onclick="location.hash='#/unit/${next.id}'">
+      <div class="badge">Продолжить</div>
+      <h2 style="margin:8px 0 4px">Юнит ${next.n}. ${esc(next.title)}</h2>
+      <div class="progressbar"><div style="width:${Math.round(Store.unitProgress(next) * 100)}%"></div></div>
+    </div>
+    <a class="btn" href="#/quiz/warmup">🔥 Разминка: спряжение (3 мин)</a>
+    ${due > 0 ? `<a class="btn secondary" href="#/cards">🃏 Повторить карточки (${due})</a>` : ''}
+    ${errCount > 0 ? `<a class="btn ghost" href="#/mistakes">🩹 Работа над ошибками (${errCount})</a>` : ''}
+    <p class="sub mt">Юниты 1–4 зачтены по результатам теста 10.06.2026. Твои цели сейчас: аккузатив → отделяемые глаголы → датив.</p>`;
+}
+
+/* ---------- юниты ---------- */
+function renderUnits() {
+  view.innerHTML = '<h1>Программа A1</h1>' + UNITS.map(u => {
+    const p = Store.unitProgress(u);
+    if (u.status === 'passed')
+      return `<div class="card"><div class="row"><div class="grow"><b>Юнит ${u.n}.</b> ${esc(u.title)}</div><span class="badge done">зачтено ✓</span></div></div>`;
+    if (u.status === 'planned')
+      return `<div class="card" style="opacity:.55"><div class="row"><div class="grow"><b>Юнит ${u.n}.</b> ${esc(u.title)}</div><span class="badge locked">Phase 2</span></div></div>`;
+    return `<div class="card tappable" onclick="location.hash='#/unit/${u.id}'">
+      <div class="row"><div class="grow"><b>Юнит ${u.n}.</b> ${esc(u.title)}</div>
+      <span class="badge">${p >= 1 ? '100%' : Math.round(p * 100) + '%'}</span></div>
+      <div class="progressbar"><div style="width:${Math.round(p * 100)}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderUnit(id) {
+  const u = UNITS.find(x => x.id === id);
+  if (!u || !u.sets) { location.hash = '#/units'; return; }
+  const lessonDone = Store.data.lessons[u.id];
+  Store.lessonRead(u.id);
+  view.innerHTML = `
+    <a href="#/units" class="sub">← Все юниты</a>
+    <h1>Юнит ${u.n}. ${esc(u.title)}</h1>
+    <div class="lesson">${u.lesson}</div>
+    <h2>Упражнения</h2>
+    ${u.sets.map(s => {
+      const r = Store.data.sets[s.id];
+      const badge = r && r.done ? `<span class="badge done">${Math.round(r.best * 100)}% ✓</span>`
+        : r ? `<span class="badge warn">${Math.round(r.best * 100)}%</span>`
+        : '<span class="badge">новое</span>';
+      return `<div class="card tappable" onclick="location.hash='#/quiz/${s.id}'">
+        <div class="row"><div class="grow">${esc(s.title)} <span class="sub">· ${s.items.length} заданий</span></div>${badge}</div>
+      </div>`;
+    }).join('')}`;
+}
+
+/* ---------- упражнения ---------- */
+let quiz = null;
+
+function startQuiz(setId) {
+  const found = findSet(setId);
+  if (!found) { location.hash = '#/units'; return; }
+  let items = found.set.items;
+  if (setId === 'warmup') items = [...items].sort(() => Math.random() - 0.5).slice(0, 8);
+  quiz = { setId, unit: found.unit, title: found.set.title, items, i: 0, correct: 0, mistakes: false };
+  renderQuestion();
+}
+
+function startMistakes() {
+  const entries = Object.entries(Store.data.errors);
+  const items = [];
+  entries.forEach(([qId, e]) => {
+    const found = findSet(e.setId);
+    if (found && found.set.items[e.idx]) items.push({ ...found.set.items[e.idx], _qId: qId });
+  });
+  if (!items.length) { location.hash = '#/home'; return; }
+  quiz = { setId: null, title: 'Работа над ошибками', items: items.sort(() => Math.random() - 0.5).slice(0, 10), i: 0, correct: 0, mistakes: true };
+  renderQuestion();
+}
+
+function qId(idx) { return quiz.setId + ':' + idx; }
+
+function renderQuestion() {
+  if (quiz.i >= quiz.items.length) return renderQuizDone();
+  const item = quiz.items[quiz.i];
+  const pct = Math.round(quiz.i / quiz.items.length * 100);
+  let body = '';
+  if (item.type === 'mc') {
+    body = `<div class="opts">${item.opts.map((o, i) =>
+      `<button class="opt" onclick="answerMC(${i})">${esc(o)}</button>`).join('')}</div>`;
+  } else if (item.type === 'fill') {
+    body = `<input class="typer" id="fill-input" autocomplete="off" autocapitalize="off" placeholder="впиши ответ…"
+        onkeydown="if(event.key==='Enter')answerFill()">
+      <div class="umlauts">${['ä', 'ö', 'ü', 'ß'].map(c =>
+        `<button onclick="insertChar('${c}')">${c}</button>`).join('')}</div>
+      <button class="btn mt" onclick="answerFill()">Проверить</button>`;
+  } else if (item.type === 'order') {
+    quiz.picked = [];
+    quiz.shuffled = item.words.map((w, i) => ({ w, i })).sort(() => Math.random() - 0.5);
+    body = `<div class="answer-line" id="answer-line"></div>
+      <div class="tiles" id="tiles">${quiz.shuffled.map((t, k) =>
+        `<button class="tile" id="tile-${k}" onclick="pickTile(${k})">${esc(t.w)}</button>`).join('')}</div>
+      <button class="btn mt" id="order-check" onclick="answerOrder()" disabled>Проверить</button>`;
+  }
+  view.innerHTML = `
+    <div class="quiz-top">
+      <a class="close" href="${quiz.unit ? '#/unit/' + quiz.unit.id : '#/home'}">✕</a>
+      <div class="progressbar"><div style="width:${pct}%"></div></div>
+      <span class="sub">${quiz.i + 1}/${quiz.items.length}</span>
+    </div>
+    <p class="sub">${esc(quiz.title)}</p>
+    <div class="quiz-q">${item.type === 'order' ? 'Собери предложение:' : gapify(item.q)}</div>
+    <div id="quiz-body">${body}</div>
+    <div id="quiz-feedback"></div>`;
+  if (item.type === 'fill') setTimeout(() => document.getElementById('fill-input').focus(), 50);
+}
+
+function insertChar(c) {
+  const inp = document.getElementById('fill-input');
+  inp.value += c;
+  inp.focus();
+}
+
+function norm(s) {
+  return s.toLowerCase().trim().replace(/\s+/g, ' ').replace(/ß/g, 'ss');
+}
+
+function finishQuestion(ok, correctText) {
+  const item = quiz.items[quiz.i];
+  if (ok) quiz.correct++;
+  const id = item._qId || (quiz.setId ? qId(quiz.i) : null);
+  if (id) {
+    if (ok) Store.clearError(id);
+    else if (!quiz.mistakes) Store.addError(id, { setId: quiz.setId, idx: quiz.i });
+    else Store.addError(id, Store.data.errors[id] || { setId: 'warmup', idx: 0 });
+  }
+  const fb = document.getElementById('quiz-feedback');
+  fb.innerHTML = `
+    <div class="feedback ${ok ? 'ok' : 'bad'}">
+      <b>${ok ? 'Richtig! ✓' : 'Правильный ответ: ' + esc(correctText)}</b><br>${item.expl || ''}
+    </div>
+    <button class="btn mt" onclick="quiz.i++;renderQuestion()">Дальше →</button>`;
+  fb.querySelector('.btn').focus();
+}
+
+function answerMC(i) {
+  const item = quiz.items[quiz.i];
+  document.querySelectorAll('.opt').forEach((b, k) => {
+    b.disabled = true;
+    if (k === item.a) b.classList.add('correct');
+    else if (k === i) b.classList.add('wrong');
+  });
+  finishQuestion(i === item.a, item.opts[item.a]);
+}
+
+function answerFill() {
+  const item = quiz.items[quiz.i];
+  const inp = document.getElementById('fill-input');
+  if (!inp.value.trim()) return;
+  const ok = item.a.some(a => norm(a) === norm(inp.value));
+  inp.classList.add(ok ? 'ok' : 'bad');
+  inp.disabled = true;
+  finishQuestion(ok, item.a[0]);
+}
+
+function pickTile(k) {
+  const t = quiz.shuffled[k];
+  quiz.picked.push(t.w);
+  document.getElementById('tile-' + k).classList.add('used');
+  const line = document.getElementById('answer-line');
+  line.innerHTML = quiz.picked.map(esc).map(w => `<span class="tile">${w}</span>`).join('');
+  document.getElementById('order-check').disabled = quiz.picked.length !== quiz.items[quiz.i].words.length;
+}
+
+function answerOrder() {
+  const item = quiz.items[quiz.i];
+  const ok = quiz.picked.join(' ') === item.words.join(' ');
+  finishQuestion(ok, item.words.join(' '));
+}
+
+function renderQuizDone() {
+  const score = quiz.items.length ? quiz.correct / quiz.items.length : 0;
+  if (quiz.setId && quiz.setId !== 'warmup') Store.setResult(quiz.setId, score);
+  else Store.touchToday();
+  const pct = Math.round(score * 100);
+  const emoji = pct >= 90 ? '🏆' : pct >= 70 ? '💪' : '🌱';
+  const msg = pct >= 90 ? 'Ausgezeichnet!' : pct >= 70 ? 'Gut gemacht!' : 'Weiter üben — ошибки попали в «Работу над ошибками».';
+  view.innerHTML = `
+    <div class="center">
+      <div class="big-emoji">${emoji}</div>
+      <h1>${pct}%</h1>
+      <p class="sub">${quiz.correct} из ${quiz.items.length} · ${msg}</p>
+      <div class="mt">
+        <button class="btn" onclick="startQuiz('${quiz.setId || 'warmup'}')" ${quiz.mistakes ? 'style="display:none"' : ''}>Ещё раз</button>
+        <a class="btn secondary" href="${quiz.unit ? '#/unit/' + quiz.unit.id : '#/home'}">Готово</a>
+      </div>
+    </div>`;
+}
+
+/* ---------- карточки ---------- */
+function renderDecks() {
+  view.innerHTML = '<h1>Карточки</h1><p class="sub">Слова возвращаются по алгоритму интервального повторения: сложные — чаще, лёгкие — реже.</p>' +
+    DECKS.map(d => {
+      const q = SRS.queue(d).length;
+      const learned = d.cards.filter((c, i) => {
+        const s = Store.data.srs[SRS.cardId(d.id, i)];
+        return s && s.iv >= 7;
+      }).length;
+      return `<div class="card tappable" onclick="location.hash='#/deck/${d.id}'">
+        <div class="row"><div class="grow"><b>${esc(d.title)}</b><br>
+        <span class="sub">${d.cards.length} карточек · выучено ${learned}</span></div>
+        ${q ? `<span class="badge">${q} ждут</span>` : '<span class="badge done">✓</span>'}</div>
+      </div>`;
+    }).join('');
+}
+
+let session = null;
+
+function startDeck(deckId) {
+  const deck = DECKS.find(d => d.id === deckId);
+  if (!deck) { location.hash = '#/cards'; return; }
+  session = { deck, queue: SRS.queue(deck), done: 0, flipped: false };
+  renderCard();
+}
+
+function renderCard() {
+  if (!session.queue.length) {
+    view.innerHTML = `<div class="center"><div class="big-emoji">🎉</div>
+      <h1>Готово!</h1><p class="sub">Повторено карточек: ${session.done}. Возвращайся, когда подойдёт время повторения.</p>
+      <a class="btn mt" href="#/cards">К колодам</a></div>`;
+    return;
+  }
+  const { card } = session.queue[0];
+  const isCase = session.deck.isCase;
+  const front = isCase ? card.ru : card.ru;
+  const backMain = card.de;
+  const backExtra = card.pl && card.pl !== '—' ? card.pl : '';
+  view.innerHTML = `
+    <div class="quiz-top">
+      <a class="close" href="#/cards">✕</a>
+      <div class="progressbar"><div style="width:${Math.round(session.done / (session.done + session.queue.length) * 100)}%"></div></div>
+      <span class="sub">осталось ${session.queue.length}</span>
+    </div>
+    <p class="sub">${esc(session.deck.title)}</p>
+    <div class="flashcard" id="fc" onclick="flipCard()">
+      <div class="front">${esc(front)}</div>
+      <div id="fc-back" style="display:none">
+        <div class="back">${esc(backMain)}</div>
+        ${backExtra ? `<div class="extra">${esc(backExtra)}</div>` : ''}
+      </div>
+      <div class="hint" id="fc-hint">${isCase ? 'какой падеж? — нажми, чтобы проверить' : 'скажи по-немецки (с артиклем!) — нажми, чтобы проверить'}</div>
+    </div>
+    <div class="grade-row" id="grades" style="visibility:hidden">
+      <button class="btn again" onclick="gradeCard(0)">Снова<br><small>&lt;10 мин</small></button>
+      <button class="btn good" onclick="gradeCard(1)">Хорошо</button>
+      <button class="btn easy" onclick="gradeCard(2)">Легко</button>
+    </div>`;
+}
+
+function flipCard() {
+  document.getElementById('fc-back').style.display = '';
+  document.getElementById('fc-hint').style.display = 'none';
+  document.getElementById('grades').style.visibility = 'visible';
+}
+
+function gradeCard(g) {
+  const item = session.queue.shift();
+  SRS.answer(item.id, g);
+  if (g === 0) session.queue.push(item); // вернётся в конце сессии
+  else session.done++;
+  renderCard();
+}
+
+/* ---------- прогресс ---------- */
+function renderProgress() {
+  const totalSets = UNITS.filter(u => u.sets).reduce((a, u) => a + u.sets.length, 0);
+  const doneSets = Object.values(Store.data.sets).filter(s => s.done).length;
+  const errs = Object.entries(Store.data.errors);
+  const tagNames = {
+    'akk': 'Аккузатив: артикли', 'akk-prep': 'Предлоги + Akk', 'akk-pron': 'Местоимения в Akk',
+    'modal': 'Модальные глаголы', 'satzklammer': 'Порядок слов', 'sep': 'Отделяемые глаголы',
+    'dat': 'Датив: глаголы', 'dat-prep': 'Предлоги + Dat', 'dat-pron': 'Местоимения в Dat',
+    'dat-vs-akk': 'Датив vs аккузатив', 'konj': 'Спряжение',
+  };
+  const tagErr = {};
+  errs.forEach(([id, e]) => {
+    const f = findSet(e.setId);
+    const item = f && f.set.items[e.idx];
+    if (item) tagErr[item.tag] = (tagErr[item.tag] || 0) + e.count;
+  });
+  const weak = Object.entries(tagErr).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  view.innerHTML = `
+    <h1>Прогресс</h1>
+    <div class="statgrid">
+      <div class="stat"><div class="num">${Store.streak()}</div><div class="lbl">дней подряд</div></div>
+      <div class="stat"><div class="num">${doneSets}/${totalSets}</div><div class="lbl">упражнений сдано</div></div>
+      <div class="stat"><div class="num">${SRS.learnedCount()}</div><div class="lbl">слов в долгой памяти</div></div>
+    </div>
+    <h2>Юниты</h2>
+    ${UNITS.filter(u => u.status !== 'planned').map(u => {
+      const p = u.status === 'passed' ? 1 : Store.unitProgress(u);
+      return `<div class="card"><div class="row"><div class="grow"><b>Юнит ${u.n}</b> <span class="sub">${esc(u.title)}</span></div>
+        <span class="sub">${u.status === 'passed' ? 'зачтено' : Math.round(p * 100) + '%'}</span></div>
+        <div class="progressbar"><div style="width:${Math.round(p * 100)}%"></div></div></div>`;
+    }).join('')}
+    <h2>Слабые места</h2>
+    ${weak.length ? weak.map(([tag, n]) =>
+      `<div class="card"><div class="row"><div class="grow">${tagNames[tag] || tag}</div><span class="badge warn">${n} ошиб.</span></div></div>`
+    ).join('') + '<a class="btn mt" href="#/mistakes">🩹 Работа над ошибками</a>'
+    : '<p class="sub">Пока ошибок нет — или ты их все отработала. So gut! 🎉</p>'}`;
+}
+
+route();

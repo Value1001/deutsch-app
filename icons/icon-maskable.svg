@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#3C3489"/>
+  <text x="256" y="296" font-family="Georgia, serif" font-size="176" font-weight="bold" fill="#FFFFFF" text-anchor="middle">De</text>
+  <rect x="160" y="344" width="64" height="14" rx="7" fill="#F0997B"/>
+  <rect x="238" y="344" width="64" height="14" rx="7" fill="#FAC775"/>
+  <rect x="316" y="344" width="40" height="14" rx="7" fill="#9FE1CB"/>
+</svg>
