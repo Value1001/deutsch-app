@@ -230,24 +230,90 @@ const UNITS = [
   { id: 'u14', n: 14, title: 'Повторение и пробный экзамен A1', status: 'planned' },
 ];
 
-// Ежедневная разминка: продуктивное спряжение (твой разрыв «узнаю, но не пишу»)
-const WARMUP = {
-  id: 'warmup', title: 'Разминка: спряжение',
-  items: [
-    { type: 'fill', q: 'ich (tanzen) → ich ___', a: ['tanze'], tag: 'konj', expl: 'ich + -e: ich tanze. В письме из теста было «Ich tanzen» — дриллим!' },
-    { type: 'fill', q: 'ich (gehen) → ich ___', a: ['gehe'], tag: 'konj', expl: 'ich gehe.' },
-    { type: 'fill', q: 'du (arbeiten) → du ___', a: ['arbeitest'], tag: 'konj', expl: 'Основа на -t: вставка -e-: du arbeitest.' },
-    { type: 'fill', q: 'er (wohnen) → er ___', a: ['wohnt'], tag: 'konj', expl: 'er/sie/es + -t: er wohnt.' },
-    { type: 'fill', q: 'wir (kommen) → wir ___', a: ['kommen'], tag: 'konj', expl: 'wir = инфинитив: wir kommen.' },
-    { type: 'fill', q: 'du (sprechen) → du ___', a: ['sprichst'], tag: 'konj', expl: 'Сильный глагол, e→i: du sprichst.' },
-    { type: 'fill', q: 'er (fahren) → er ___', a: ['fährt', 'faehrt'], tag: 'konj', expl: 'Сильный глагол, a→ä: er fährt.' },
-    { type: 'fill', q: 'ihr (machen) → ihr ___', a: ['macht'], tag: 'konj', expl: 'ihr + -t: ihr macht.' },
-    { type: 'fill', q: 'du (essen) → du ___', a: ['isst'], tag: 'konj', expl: 'Сильный глагол, e→i: du isst.' },
-    { type: 'fill', q: 'sie, она (lesen) → sie ___', a: ['liest'], tag: 'konj', expl: 'Сильный глагол, e→ie: sie liest.' },
-    { type: 'fill', q: 'ich (heißen) → ich ___', a: ['heiße', 'heisse'], tag: 'konj', expl: 'ich heiße — со строчной буквы и ß.' },
-    { type: 'fill', q: 'er (schlafen) → er ___', a: ['schläft', 'schlaeft'], tag: 'konj', expl: 'a→ä: er schläft.' },
-  ],
-};
+// Ежедневная разминка: продуктивное спряжение (твой разрыв «узнаю, но не пишу»).
+// Таблица форм выверена вручную — порядок: [ich, du, er/sie/es, wir, ihr, sie/Sie].
+// note — короткое правило для разбора. Из этой таблицы генератор собирает
+// случайные задания «глагол + лицо», поэтому разминка каждый раз разная, но всегда верная.
+const CONJ_PERSONS = [
+  { de: 'ich', ru: 'я', i: 0 },
+  { de: 'du', ru: 'ты', i: 1 },
+  { de: 'er', ru: 'он', i: 2 },
+  { de: 'sie', ru: 'она', i: 2 },
+  { de: 'wir', ru: 'мы', i: 3 },
+  { de: 'ihr', ru: 'вы (мн.)', i: 4 },
+  { de: 'sie', ru: 'они', i: 5 },
+];
+
+const CONJ_VERBS = [
+  // правильные глаголы
+  { inf: 'machen', ru: 'делать', f: ['mache', 'machst', 'macht', 'machen', 'macht', 'machen'], note: 'обычное спряжение' },
+  { inf: 'wohnen', ru: 'жить, проживать', f: ['wohne', 'wohnst', 'wohnt', 'wohnen', 'wohnt', 'wohnen'], note: 'обычное спряжение' },
+  { inf: 'kommen', ru: 'приходить', f: ['komme', 'kommst', 'kommt', 'kommen', 'kommt', 'kommen'], note: 'обычное спряжение' },
+  { inf: 'spielen', ru: 'играть', f: ['spiele', 'spielst', 'spielt', 'spielen', 'spielt', 'spielen'], note: 'обычное спряжение' },
+  { inf: 'lernen', ru: 'учить', f: ['lerne', 'lernst', 'lernt', 'lernen', 'lernt', 'lernen'], note: 'обычное спряжение' },
+  { inf: 'kaufen', ru: 'покупать', f: ['kaufe', 'kaufst', 'kauft', 'kaufen', 'kauft', 'kaufen'], note: 'обычное спряжение' },
+  { inf: 'gehen', ru: 'идти', f: ['gehe', 'gehst', 'geht', 'gehen', 'geht', 'gehen'], note: 'обычное спряжение' },
+  { inf: 'trinken', ru: 'пить', f: ['trinke', 'trinkst', 'trinkt', 'trinken', 'trinkt', 'trinken'], note: 'обычное спряжение' },
+  { inf: 'kochen', ru: 'готовить', f: ['koche', 'kochst', 'kocht', 'kochen', 'kocht', 'kochen'], note: 'обычное спряжение' },
+  { inf: 'wohnen', ru: 'жить', f: ['wohne', 'wohnst', 'wohnt', 'wohnen', 'wohnt', 'wohnen'], note: 'обычное спряжение' },
+  { inf: 'brauchen', ru: 'нуждаться', f: ['brauche', 'brauchst', 'braucht', 'brauchen', 'braucht', 'brauchen'], note: 'обычное спряжение' },
+  // основа на -t/-d: вставка -e- в du/er/ihr
+  { inf: 'arbeiten', ru: 'работать', f: ['arbeite', 'arbeitest', 'arbeitet', 'arbeiten', 'arbeitet', 'arbeiten'], note: 'основа на -t, вставка -e- в du/er/ihr' },
+  { inf: 'finden', ru: 'находить, считать', f: ['finde', 'findest', 'findet', 'finden', 'findet', 'finden'], note: 'основа на -d, вставка -e- в du/er/ihr' },
+  { inf: 'warten', ru: 'ждать', f: ['warte', 'wartest', 'wartet', 'warten', 'wartet', 'warten'], note: 'основа на -t, вставка -e- в du/er/ihr' },
+  // основа на -s/-ß/-z: в du только -t
+  { inf: 'tanzen', ru: 'танцевать', f: ['tanze', 'tanzt', 'tanzt', 'tanzen', 'tanzt', 'tanzen'], note: 'основа на -z: в du только -t (tanzt)' },
+  { inf: 'heißen', ru: 'зваться', f: ['heiße', 'heißt', 'heißt', 'heißen', 'heißt', 'heißen'], note: 'основа на -ß: в du только -t (heißt)' },
+  // сильные: a→ä в du/er
+  { inf: 'fahren', ru: 'ехать', f: ['fahre', 'fährst', 'fährt', 'fahren', 'fahrt', 'fahren'], note: 'сильный: a→ä в du/er' },
+  { inf: 'schlafen', ru: 'спать', f: ['schlafe', 'schläfst', 'schläft', 'schlafen', 'schlaft', 'schlafen'], note: 'сильный: a→ä в du/er' },
+  { inf: 'tragen', ru: 'нести, носить', f: ['trage', 'trägst', 'trägt', 'tragen', 'tragt', 'tragen'], note: 'сильный: a→ä в du/er' },
+  { inf: 'fallen', ru: 'падать', f: ['falle', 'fällst', 'fällt', 'fallen', 'fallt', 'fallen'], note: 'сильный: a→ä в du/er' },
+  // сильные: e→i в du/er
+  { inf: 'essen', ru: 'есть, кушать', f: ['esse', 'isst', 'isst', 'essen', 'esst', 'essen'], note: 'сильный: e→i в du/er (du isst)' },
+  { inf: 'geben', ru: 'давать', f: ['gebe', 'gibst', 'gibt', 'geben', 'gebt', 'geben'], note: 'сильный: e→i в du/er' },
+  { inf: 'sprechen', ru: 'говорить', f: ['spreche', 'sprichst', 'spricht', 'sprechen', 'sprecht', 'sprechen'], note: 'сильный: e→i в du/er' },
+  { inf: 'helfen', ru: 'помогать', f: ['helfe', 'hilfst', 'hilft', 'helfen', 'helft', 'helfen'], note: 'сильный: e→i в du/er' },
+  { inf: 'nehmen', ru: 'брать', f: ['nehme', 'nimmst', 'nimmt', 'nehmen', 'nehmt', 'nehmen'], note: 'неправильный: nehmen → du nimmst, er nimmt' },
+  // сильные: e→ie в du/er
+  { inf: 'sehen', ru: 'видеть', f: ['sehe', 'siehst', 'sieht', 'sehen', 'seht', 'sehen'], note: 'сильный: e→ie в du/er' },
+  { inf: 'lesen', ru: 'читать', f: ['lese', 'liest', 'liest', 'lesen', 'lest', 'lesen'], note: 'сильный: e→ie в du/er (du liest)' },
+  // неправильные
+  { inf: 'sein', ru: 'быть', f: ['bin', 'bist', 'ist', 'sind', 'seid', 'sind'], note: 'неправильный — учить наизусть' },
+  { inf: 'haben', ru: 'иметь', f: ['habe', 'hast', 'hat', 'haben', 'habt', 'haben'], note: 'неправильный: du hast, er hat (без -b-)' },
+  { inf: 'werden', ru: 'становиться', f: ['werde', 'wirst', 'wird', 'werden', 'werdet', 'werden'], note: 'неправильный: du wirst, er wird' },
+  { inf: 'wissen', ru: 'знать (факт)', f: ['weiß', 'weißt', 'weiß', 'wissen', 'wisst', 'wissen'], note: 'неправильный: ich/er weiß' },
+  // модальные: в ich и er нет окончания, меняется корневая гласная
+  { inf: 'können', ru: 'мочь, уметь', f: ['kann', 'kannst', 'kann', 'können', 'könnt', 'können'], note: 'модальный: ich и er без окончания (kann)' },
+  { inf: 'müssen', ru: 'быть должным', f: ['muss', 'musst', 'muss', 'müssen', 'müsst', 'müssen'], note: 'модальный: ich и er без окончания (muss)' },
+  { inf: 'wollen', ru: 'хотеть', f: ['will', 'willst', 'will', 'wollen', 'wollt', 'wollen'], note: 'модальный: ich и er без окончания (will)' },
+  { inf: 'dürfen', ru: 'иметь разрешение', f: ['darf', 'darfst', 'darf', 'dürfen', 'dürft', 'dürfen'], note: 'модальный: ich и er без окончания (darf)' },
+  { inf: 'mögen', ru: 'любить, нравиться', f: ['mag', 'magst', 'mag', 'mögen', 'mögt', 'mögen'], note: 'модальный: ich и er без окончания (mag)' },
+];
+
+// латинский вариант умлаутов, чтобы принимать и «faehrt», и «fährt»
+function asciiUml(s) {
+  return s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+}
+
+// Собирает свежую разминку: N случайных пар «глагол + лицо» из выверенной таблицы
+function buildWarmup(n) {
+  const verbs = [...CONJ_VERBS].sort(() => Math.random() - 0.5).slice(0, n || 10);
+  const items = verbs.map(v => {
+    const p = CONJ_PERSONS[Math.floor(Math.random() * CONJ_PERSONS.length)];
+    const form = v.f[p.i];
+    const a = [form];
+    if (asciiUml(form) !== form) a.push(asciiUml(form));
+    const who = p.de === 'sie' ? `sie (${p.ru})` : p.de;
+    return {
+      type: 'fill', tag: 'konj',
+      q: `${who} (${v.inf}) → ${p.de === 'sie' ? 'sie' : p.de} ___ <i>(${v.ru})</i>`,
+      a,
+      expl: `${v.inf}: ${v.note} → ${p.de} ${form}.`,
+    };
+  });
+  return { id: 'warmup', title: 'Разминка: спряжение', items };
+}
 
 // Грамматические темы — для ссылок-чипов из карточек на уроки
 const TOPICS = {

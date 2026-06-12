@@ -141,6 +141,7 @@ h2 { font-size: 17px; margin: 20px 0 10px; }
 .feedback { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius); font-size: 14px; }
 .feedback.ok { background: var(--green-soft); color: var(--green); }
 .feedback.bad { background: var(--red-soft); color: var(--red); }
+.feedback.warn { background: var(--amber-soft); color: var(--amber); }
 
 input.typer {
   width: 100%;

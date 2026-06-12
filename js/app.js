@@ -4,7 +4,7 @@ const view = document.getElementById('view');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 function findSet(setId) {
-  if (setId === 'warmup') return { set: WARMUP, unit: null };
+  if (setId === 'warmup') return { set: buildWarmup(10), unit: null };
   for (const u of UNITS) {
     if (!u.sets) continue;
     for (const s of u.sets) if (s.id === setId) return { set: s, unit: u };
@@ -111,9 +111,8 @@ let quiz = null;
 function startQuiz(setId) {
   const found = findSet(setId);
   if (!found) { location.hash = '#/units'; return; }
-  let items = found.set.items;
-  if (setId === 'warmup') items = [...items].sort(() => Math.random() - 0.5).slice(0, 8);
-  quiz = { setId, unit: found.unit, title: found.set.title, items, i: 0, correct: 0, mistakes: false };
+  // разминка собирается заново при каждом запуске — поэтому всегда разная
+  quiz = { setId, unit: found.unit, title: found.set.title, items: found.set.items, i: 0, correct: 0, mistakes: false };
   renderQuestion();
 }
 
@@ -160,6 +159,7 @@ function renderQuestion() {
       <span class="sub">${quiz.i + 1}/${quiz.items.length}</span>
     </div>
     <p class="sub">${esc(quiz.title)}</p>
+    ${quiz.ai ? '<div class="feedback warn" style="margin-bottom:8px">🤖 Сгенерировано ИИ — может содержать ошибки. Сомневаешься в ответе? Нажми «Спросить ИИ» в разборе или сверься с уроком.</div>' : ''}
     <div class="quiz-q">${item.type === 'order' ? 'Собери предложение:' : gapify(item.q)}</div>
     <div id="quiz-body">${body}</div>
     <div id="quiz-feedback"></div>`;
@@ -190,8 +190,23 @@ function finishQuestion(ok, correctText) {
     <div class="feedback ${ok ? 'ok' : 'bad'}">
       <b>${ok ? 'Richtig! ✓' : 'Правильный ответ: ' + esc(correctText)}</b><br>${item.expl || ''}
     </div>
+    ${quiz.ai && AI.enabled() ? '<button class="btn ghost mt" onclick="challengeAi()">🤖 Сомневаешься? Спросить ИИ про этот ответ</button><div id="challenge"></div>' : ''}
     <button class="btn mt" onclick="quiz.i++;renderQuestion()">Дальше →</button>`;
   fb.querySelector('.btn').focus();
+}
+
+async function challengeAi() {
+  const item = quiz.items[quiz.i];
+  const box = document.getElementById('challenge');
+  box.innerHTML = '<p class="sub mt">🤖 Проверяю задание…</p>';
+  try {
+    const sys = `Ты — преподаватель немецкого. Проверь корректность этого тестового задания уровня A1 для русскоязычной студентки. Вопрос: "${item.q}". Варианты: ${JSON.stringify(item.opts || item.a)}. Заявленный правильный ответ: "${(item.opts ? item.opts[item.a] : item.a[0])}".
+Это задание сгенерировано автоматически и могло содержать ошибку. По-русски, коротко: верный ли заявленный ответ? Если нет — укажи правильный и объясни правило (особенно артикли и падежи: der→den только муж. род в аккузативе; die/das не меняются; женский в дативе → der).`;
+    const reply = await AI.chat([{ role: 'system', content: sys }]);
+    box.innerHTML = `<div class="card mt" style="white-space:pre-wrap">${esc(reply)}</div>`;
+  } catch (e) {
+    box.innerHTML = `<div class="feedback bad mt">${esc(e.message)}</div>`;
+  }
 }
 
 function answerMC(i) {
