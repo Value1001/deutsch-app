@@ -289,6 +289,19 @@ const CONJ_VERBS = [
   { inf: 'wollen', ru: 'хотеть', f: ['will', 'willst', 'will', 'wollen', 'wollt', 'wollen'], note: 'модальный: ich и er без окончания (will)' },
   { inf: 'dürfen', ru: 'иметь разрешение', f: ['darf', 'darfst', 'darf', 'dürfen', 'dürft', 'dürfen'], note: 'модальный: ich и er без окончания (darf)' },
   { inf: 'mögen', ru: 'любить, нравиться', f: ['mag', 'magst', 'mag', 'mögen', 'mögt', 'mögen'], note: 'модальный: ich и er без окончания (mag)' },
+  // ещё правильные
+  { inf: 'lieben', ru: 'любить', f: ['liebe', 'liebst', 'liebt', 'lieben', 'liebt', 'lieben'], note: 'обычное спряжение' },
+  { inf: 'suchen', ru: 'искать', f: ['suche', 'suchst', 'sucht', 'suchen', 'sucht', 'suchen'], note: 'обычное спряжение' },
+  { inf: 'bringen', ru: 'приносить', f: ['bringe', 'bringst', 'bringt', 'bringen', 'bringt', 'bringen'], note: 'обычное спряжение' },
+  { inf: 'verstehen', ru: 'понимать', f: ['verstehe', 'verstehst', 'versteht', 'verstehen', 'versteht', 'verstehen'], note: 'обычное спряжение' },
+  { inf: 'bezahlen', ru: 'платить', f: ['bezahle', 'bezahlst', 'bezahlt', 'bezahlen', 'bezahlt', 'bezahlen'], note: 'обычное спряжение' },
+  { inf: 'bleiben', ru: 'оставаться', f: ['bleibe', 'bleibst', 'bleibt', 'bleiben', 'bleibt', 'bleiben'], note: 'обычное спряжение' },
+  { inf: 'schreiben', ru: 'писать', f: ['schreibe', 'schreibst', 'schreibt', 'schreiben', 'schreibt', 'schreiben'], note: 'обычное спряжение' },
+  // ещё сильные
+  { inf: 'laufen', ru: 'бежать, идти пешком', f: ['laufe', 'läufst', 'läuft', 'laufen', 'lauft', 'laufen'], note: 'сильный: au→äu в du/er' },
+  { inf: 'waschen', ru: 'мыть, стирать', f: ['wasche', 'wäschst', 'wäscht', 'waschen', 'wascht', 'waschen'], note: 'сильный: a→ä в du/er' },
+  { inf: 'treffen', ru: 'встречать', f: ['treffe', 'triffst', 'trifft', 'treffen', 'trefft', 'treffen'], note: 'сильный: e→i в du/er' },
+  { inf: 'vergessen', ru: 'забывать', f: ['vergesse', 'vergisst', 'vergisst', 'vergessen', 'vergesst', 'vergessen'], note: 'сильный: e→i в du/er' },
 ];
 
 // латинский вариант умлаутов, чтобы принимать и «faehrt», и «fährt»
@@ -296,23 +309,80 @@ function asciiUml(s) {
   return s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
 }
 
-// Собирает свежую разминку: N случайных пар «глагол + лицо» из выверенной таблицы
+// Одно задание на спряжение: случайный глагол + лицо
+function conjItem(v) {
+  const p = CONJ_PERSONS[Math.floor(Math.random() * CONJ_PERSONS.length)];
+  const form = v.f[p.i];
+  const a = [form];
+  if (asciiUml(form) !== form) a.push(asciiUml(form));
+  const who = p.de === 'sie' ? `sie (${p.ru})` : p.de;
+  return {
+    type: 'fill', tag: 'konj',
+    q: `${who} (${v.inf}) → ${p.de === 'sie' ? 'sie' : p.de} ___ <i>(${v.ru})</i>`,
+    a,
+    expl: `${v.inf}: ${v.note} → ${p.de} ${form}.`,
+  };
+}
+
+// Существительные из словарных колод + «Мои слова» (с выверенным родом и мн.ч.)
+function nounPool() {
+  const pool = [];
+  DECKS.forEach(d => { if (d.cat === 'words') d.cards.forEach(c => { if (/^(der|die|das)\s/i.test(c.de)) pool.push(c); }); });
+  const my = (typeof Store !== 'undefined' && Store.data && Store.data.myWords) || [];
+  my.forEach(c => { if (/^(der|die|das)\s/i.test(c.de)) pool.push(c); });
+  return pool;
+}
+
+// Задание на артикль (род): «___ Tisch?» → der/die/das
+function articleItem(card) {
+  const m = card.de.match(/^(der|die|das)\s+(.+)/i);
+  const art = m[1].toLowerCase(), noun = m[2];
+  const gender = art === 'der' ? 'мужской' : art === 'die' ? 'женский' : 'средний';
+  return {
+    type: 'mc', tag: 'artikel',
+    q: `___ ${noun}? <i>(${card.ru})</i>`,
+    opts: ['der', 'die', 'das'], a: ['der', 'die', 'das'].indexOf(art),
+    expl: `${m[1]} ${noun} — ${gender} род.`,
+  };
+}
+
+// Задание на множественное число: «der Tisch → ?»
+function pluralItem(card) {
+  const pl = card.pl;                       // напр. «die Tische»
+  const noun = pl.replace(/^die\s+/i, '');  // «Tische»
+  const a = [pl, noun];
+  if (asciiUml(pl) !== pl) a.push(asciiUml(pl), asciiUml(noun));
+  return {
+    type: 'fill', tag: 'plural',
+    q: `Множественное число: ${card.de} → ?`,
+    a,
+    expl: `${card.de} → ${pl}.`,
+  };
+}
+
+// Свежая смешанная разминка: спряжение глаголов + артикли/мн.ч. из твоих карточек.
+// Существительные берутся из колод и «Мои слова» — диапазон растёт по мере учёбы.
 function buildWarmup(n) {
-  const verbs = [...CONJ_VERBS].sort(() => Math.random() - 0.5).slice(0, n || 10);
-  const items = verbs.map(v => {
-    const p = CONJ_PERSONS[Math.floor(Math.random() * CONJ_PERSONS.length)];
-    const form = v.f[p.i];
-    const a = [form];
-    if (asciiUml(form) !== form) a.push(asciiUml(form));
-    const who = p.de === 'sie' ? `sie (${p.ru})` : p.de;
-    return {
-      type: 'fill', tag: 'konj',
-      q: `${who} (${v.inf}) → ${p.de === 'sie' ? 'sie' : p.de} ___ <i>(${v.ru})</i>`,
-      a,
-      expl: `${v.inf}: ${v.note} → ${p.de} ${form}.`,
-    };
-  });
-  return { id: 'warmup', title: 'Разминка: спряжение', items };
+  n = n || 10;
+  const items = [];
+  const verbs = [...CONJ_VERBS].sort(() => Math.random() - 0.5);
+  const nouns = nounPool().sort(() => Math.random() - 0.5);
+
+  const nConj = nouns.length ? Math.max(4, Math.round(n * 0.5)) : n;
+  for (let k = 0; k < nConj && k < verbs.length; k++) items.push(conjItem(verbs[k]));
+
+  let ni = 0;
+  while (items.length < n && ni < nouns.length) {
+    const c = nouns[ni++];
+    if (/^die\s/i.test(c.pl) && Math.random() < 0.5) items.push(pluralItem(c));
+    else items.push(articleItem(c));
+  }
+  // если существительных не хватило — добиваем спряжением
+  let vi = nConj;
+  while (items.length < n && vi < verbs.length) items.push(conjItem(verbs[vi++]));
+
+  items.sort(() => Math.random() - 0.5);
+  return { id: 'warmup', title: 'Разминка: спряжение и формы', items: items.slice(0, n) };
 }
 
 // Грамматические темы — для ссылок-чипов из карточек на уроки

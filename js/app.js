@@ -61,7 +61,7 @@ function renderHome() {
       <h2 style="margin:8px 0 4px">Юнит ${next.n}. ${esc(next.title)}</h2>
       <div class="progressbar"><div style="width:${Math.round(Store.unitProgress(next) * 100)}%"></div></div>
     </div>
-    <a class="btn" href="#/quiz/warmup">🔥 Разминка: спряжение (3 мин)</a>
+    <a class="btn" href="#/quiz/warmup">🔥 Разминка: спряжение и формы (3 мин)</a>
     <a class="btn secondary" href="#/writing">✍️ Письмо с проверкой ИИ</a>
     ${due > 0 ? `<a class="btn secondary" href="#/cards">🃏 Повторить карточки (${due})</a>` : ''}
     ${errCount > 0 ? `<a class="btn ghost" href="#/mistakes">🩹 Работа над ошибками (${errCount})</a>` : ''}
@@ -179,11 +179,13 @@ function norm(s) {
 function finishQuestion(ok, correctText) {
   const item = quiz.items[quiz.i];
   if (ok) quiz.correct++;
-  const id = item._qId || (quiz.setId ? qId(quiz.i) : null);
+  // разминку не трекаем как ошибки: её задания каждый раз генерируются заново,
+  // поэтому idx не указывает на стабильный вопрос
+  const trackable = quiz.setId && quiz.setId !== 'warmup';
+  const id = item._qId || (trackable ? qId(quiz.i) : null);
   if (id) {
     if (ok) Store.clearError(id);
     else if (!quiz.mistakes) Store.addError(id, { setId: quiz.setId, idx: quiz.i });
-    else Store.addError(id, Store.data.errors[id] || { setId: 'warmup', idx: 0 });
   }
   const fb = document.getElementById('quiz-feedback');
   fb.innerHTML = `

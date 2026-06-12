@@ -1,5 +1,5 @@
 // Офлайн-режим: кэшируем оболочку приложения целиком
-const VERSION = 'deutsch-v6';
+const VERSION = 'deutsch-v7';
 const ASSETS = [
   './',
   './index.html',
