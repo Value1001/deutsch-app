@@ -168,7 +168,57 @@ const UNITS = [
       ]},
     ],
   },
-  { id: 'u8', n: 8, title: 'Perfekt: прошедшее время', status: 'planned' },
+  {
+    id: 'u8', n: 8, title: 'Perfekt: прошедшее время', status: 'active',
+    lesson: `
+<p>Perfekt — главное прошедшее время разговорного немецкого. «Я поела», «мы ходили в кино», «он позвонил» — всё это Perfekt. Формула:</p>
+<div class="ex"><b>haben/sein</b> (на 2-м месте) + … + <b>Partizip II</b> (в самом конце)</div>
+<div class="ex">Ich <b>habe</b> gestern Pizza <b>gegessen</b>.<br>Er <b>ist</b> nach Berlin <b>gefahren</b>.</div>
+<p>Знакомая рамочная конструкция из юнита 6 — только вместо модального глагола вспомогательный.</p>
+<p><b>Как строится Partizip II:</b></p>
+<table>
+<tr><th>Тип</th><th>Схема</th><th>Примеры</th></tr>
+<tr><td>Слабые</td><td>ge- + основа + <b>-t</b></td><td>machen → <b>gemacht</b>, kaufen → <b>gekauft</b>, lernen → <b>gelernt</b>, arbeiten → <b>gearbeitet</b></td></tr>
+<tr><td>Сильные</td><td>ge- + основа + <b>-en</b> (часто меняется гласная)</td><td>essen → <b>gegessen</b>, trinken → <b>getrunken</b>, schreiben → <b>geschrieben</b>, sprechen → <b>gesprochen</b>, nehmen → <b>genommen</b></td></tr>
+<tr><td>Отделяемые</td><td>приставка + <b>ge</b> + …</td><td>einkaufen → <b>eingekauft</b>, anrufen → <b>angerufen</b>, aufstehen → <b>aufgestanden</b></td></tr>
+<tr><td>Без ge-</td><td>на -ieren и с be-/ver-/er-</td><td>telefonieren → <b>telefoniert</b>, passieren → <b>passiert</b>, bezahlen → <b>bezahlt</b>, verstehen → <b>verstanden</b></td></tr>
+</table>
+<p><b>haben или sein?</b> Почти все глаголы — с haben. <b>sein</b> берут только:</p>
+<div class="ex">1. Движение из точки А в точку Б: <b>gehen, fahren, kommen, fliegen, laufen</b> → Er ist gefahren.<br>2. Смена состояния: <b>aufstehen, einschlafen</b> → Sie ist um 7 aufgestanden.<br>3. Исключения-запоминалки: <b>bleiben</b> (ist geblieben), <b>sein</b> (ist gewesen), <b>passieren</b> (ist passiert).</div>
+<div class="tip">💡 Это был твой вопрос Q11–Q12 из placement-теста: «Ich <b>habe</b> Pizza <b>gegessen</b>» (haben — еда не движение), но «Er <b>ist</b> nach Berlin <b>gefahren</b>» (sein — движение). Проверяй вопросом: «это перемещение/смена состояния?»</div>`,
+    sets: [
+      { id: 'u8s1', title: 'Partizip II', items: [
+        { type: 'fill', q: 'machen → Ich habe das schon ___. <i>(сделать)</i>', a: ['gemacht'], tag: 'perfekt', expl: 'Слабый глагол: ge- + mach + -t = gemacht.' },
+        { type: 'fill', q: 'kaufen → Wir haben Brot ___. <i>(купить)</i>', a: ['gekauft'], tag: 'perfekt', expl: 'Слабый: gekauft.' },
+        { type: 'mc', q: 'essen → Ich habe Pizza ___.', opts: ['geesst', 'gegessen', 'geessen'], a: 1, tag: 'perfekt', expl: 'Сильный глагол: gegessen (с двойным g!).' },
+        { type: 'fill', q: 'trinken → Er hat Kaffee ___. <i>(пить)</i>', a: ['getrunken'], tag: 'perfekt', expl: 'Сильный, i→u: getrunken.' },
+        { type: 'fill', q: 'anrufen → Ich habe dich gestern ___. <i>(позвонить)</i>', a: ['angerufen'], tag: 'perfekt', expl: 'Отделяемый: ge уходит внутрь — an-ge-rufen.' },
+        { type: 'mc', q: 'telefonieren → Sie hat lange ___.', opts: ['getelefoniert', 'telefoniert', 'getelefonieren'], a: 1, tag: 'perfekt', expl: 'Глаголы на -ieren — БЕЗ ge-: telefoniert.' },
+        { type: 'mc', q: 'bezahlen → Wer hat ___?', opts: ['gebezahlt', 'bezahlen', 'bezahlt'], a: 2, tag: 'perfekt', expl: 'Приставка be- не берёт ge-: bezahlt.' },
+        { type: 'fill', q: 'schreiben → Ich habe eine E-Mail ___. <i>(написать)</i>', a: ['geschrieben'], tag: 'perfekt', expl: 'Сильный, ei→ie: geschrieben.' },
+      ]},
+      { id: 'u8s2', title: 'haben или sein?', items: [
+        { type: 'mc', q: 'Ich ___ gestern Pizza gegessen.', opts: ['habe', 'bin', 'hat'], a: 0, tag: 'perfekt-aux', expl: 'essen — не движение: habe gegessen. Твой Q11 из теста!' },
+        { type: 'mc', q: 'Er ___ nach Berlin gefahren.', opts: ['hat', 'ist', 'habe'], a: 1, tag: 'perfekt-aux', expl: 'fahren — движение А→Б: ist gefahren. Твой Q12!' },
+        { type: 'mc', q: 'Wir ___ zu Hause geblieben.', opts: ['haben', 'sind', 'seid'], a: 1, tag: 'perfekt-aux', expl: 'bleiben — исключение, всегда с sein: sind geblieben.' },
+        { type: 'mc', q: 'Sie ___ um 7 Uhr aufgestanden.', opts: ['hat', 'ist', 'haben'], a: 1, tag: 'perfekt-aux', expl: 'aufstehen — смена состояния: ist aufgestanden.' },
+        { type: 'mc', q: 'Ich ___ sehr gut geschlafen.', opts: ['bin', 'habe', 'ist'], a: 1, tag: 'perfekt-aux', expl: 'schlafen — не движение и не смена состояния: habe geschlafen.' },
+        { type: 'mc', q: '___ du schon gefrühstückt?', opts: ['Bist', 'Hast', 'Haben'], a: 1, tag: 'perfekt-aux', expl: 'frühstücken + haben: Hast du gefrühstückt?' },
+        { type: 'mc', q: 'Wann ___ ihr nach Hause gekommen?', opts: ['habt', 'seid', 'sind'], a: 1, tag: 'perfekt-aux', expl: 'kommen — движение: seid gekommen.' },
+        { type: 'mc', q: 'Was ___ passiert?', opts: ['hat', 'ist', 'habt'], a: 1, tag: 'perfekt-aux', expl: 'passieren — всегда с sein: Was ist passiert?' },
+      ]},
+      { id: 'u8s3', title: 'Предложения в Perfekt', items: [
+        { type: 'order', words: ['Ich', 'habe', 'gestern', 'Pizza', 'gegessen'], tag: 'perfekt', expl: 'haben на 2-м месте, Partizip II в конце.' },
+        { type: 'order', words: ['Er', 'ist', 'um', 'acht', 'aufgestanden'], tag: 'perfekt', expl: 'aufstehen + sein: Er ist um acht aufgestanden.' },
+        { type: 'order', words: ['Wir', 'haben', 'einen', 'Film', 'gesehen'], tag: 'perfekt', expl: 'sehen + haben; einen Film — аккузатив м.р.' },
+        { type: 'order', words: ['Hast', 'du', 'schon', 'eingekauft'], tag: 'perfekt', expl: 'Вопрос: вспомогательный на 1-м месте, Partizip в конце.' },
+        { type: 'mc', q: '«Я позвонила маме» — это…', opts: ['Ich habe meine Mutter angerufen.', 'Ich bin meine Mutter angerufen.', 'Ich habe meine Mutter anrufen.'], a: 0, tag: 'perfekt', expl: 'anrufen + haben (+ Akk!): habe … angerufen.' },
+        { type: 'order', words: ['Sie', 'hat', 'den', 'Brief', 'geschrieben'], tag: 'perfekt', expl: 'schreiben + haben; den Brief — аккузатив.' },
+        { type: 'order', words: ['Wir', 'sind', 'am', 'Samstag', 'ins', 'Kino', 'gegangen'], tag: 'perfekt', expl: 'gehen + sein: sind … gegangen; ins Kino = in das (движение → аккузатив).' },
+        { type: 'mc', q: '«Что случилось?» — это…', opts: ['Was hat passiert?', 'Was ist passiert?', 'Was ist passieren?'], a: 1, tag: 'perfekt', expl: 'passieren — с sein и без ge-: Was ist passiert?' },
+      ]},
+    ],
+  },
   { id: 'u9', n: 9, title: 'Wechselpräpositionen: куда vs где', status: 'planned' },
   { id: 'u10', n: 10, title: 'Порядок слов и придаточные (weil, dass)', status: 'planned' },
   { id: 'u11', n: 11, title: 'Präteritum: war, hatte, модальные', status: 'planned' },
@@ -392,7 +442,107 @@ const TOPICS = {
   modal: { name: 'модальные глаголы', unit: 'u6' },
   sep: { name: 'отделяемые глаголы', unit: 'u6' },
   imp: { name: 'императив', unit: 'u12' },
+  perfekt: { name: 'Perfekt', unit: 'u8' },
 };
+
+/* ===== Дрилл падежей: выверенные таблицы управления (без ИИ) ===== */
+
+// Определённый артикль по роду и падежу
+const ART_FORM = {
+  der: { nom: 'der', akk: 'den', dat: 'dem' },
+  die: { nom: 'die', akk: 'die', dat: 'der' },
+  das: { nom: 'das', akk: 'das', dat: 'dem' },
+};
+
+// Глаголы и предлоги с фиксированным падежом
+const CASE_GOV = [
+  { w: 'sehen', kind: 'verb', c: 'akk', tpl: 'Ich sehe', ru: 'видеть' },
+  { w: 'suchen', kind: 'verb', c: 'akk', tpl: 'Ich suche', ru: 'искать' },
+  { w: 'brauchen', kind: 'verb', c: 'akk', tpl: 'Wir brauchen', ru: 'нуждаться' },
+  { w: 'finden', kind: 'verb', c: 'akk', tpl: 'Ich finde', ru: 'находить' },
+  { w: 'helfen', kind: 'verb', c: 'dat', tpl: 'Ich helfe', ru: 'помогать' },
+  { w: 'danken', kind: 'verb', c: 'dat', tpl: 'Wir danken', ru: 'благодарить' },
+  { w: 'gefallen', kind: 'verb', c: 'dat', tpl: 'Das gefällt', ru: 'нравиться' },
+  { w: 'gehören', kind: 'verb', c: 'dat', tpl: 'Das gehört', ru: 'принадлежать' },
+  { w: 'für', kind: 'prep', c: 'akk' },
+  { w: 'ohne', kind: 'prep', c: 'akk' },
+  { w: 'durch', kind: 'prep', c: 'akk' },
+  { w: 'gegen', kind: 'prep', c: 'akk' },
+  { w: 'mit', kind: 'prep', c: 'dat' },
+  { w: 'von', kind: 'prep', c: 'dat' },
+  { w: 'zu', kind: 'prep', c: 'dat' },
+  { w: 'bei', kind: 'prep', c: 'dat' },
+  { w: 'aus', kind: 'prep', c: 'dat' },
+];
+
+// Wechselpräpositionen: wo? → Dativ, wohin? → Akkusativ
+const WECHSEL_PREPS = ['auf', 'in', 'unter', 'neben', 'hinter', 'vor', 'an', 'über'];
+// Существительные-«места» для wo/wohin (род выверен)
+const LOC_NOUNS = [
+  { de: 'der Tisch', ru: 'стол' }, { de: 'der Schrank', ru: 'шкаф' },
+  { de: 'das Bett', ru: 'кровать' }, { de: 'der Stuhl', ru: 'стул' },
+  { de: 'die Wand', ru: 'стена' }, { de: 'der Boden', ru: 'пол' },
+  { de: 'die Küche', ru: 'кухня' }, { de: 'das Zimmer', ru: 'комната' },
+  { de: 'das Sofa', ru: 'диван' }, { de: 'die Tür', ru: 'дверь' },
+];
+
+function splitNoun(card) {
+  const m = card.de.match(/^(der|die|das)\s+(.+)/i);
+  return m ? { art: m[1].toLowerCase(), noun: m[2] } : null;
+}
+
+// Варианты ответа для данного рода: номинатив/аккузатив/датив (без повторов)
+function artOptions(gender) {
+  return [...new Set([ART_FORM[gender].nom, ART_FORM[gender].akk, ART_FORM[gender].dat, gender === 'die' ? 'den' : 'die'])].slice(0, 3);
+}
+
+const CASE_RU = { akk: 'аккузатив', dat: 'датив' };
+const GENDER_RU = { der: 'м.р.', die: 'ж.р.', das: 'ср.р.' };
+
+// Задание «глагол/предлог + падеж»
+function govItem(g, card) {
+  const n = splitNoun(card);
+  const correct = ART_FORM[n.art][g.c];
+  const opts = artOptions(n.art).sort(() => Math.random() - 0.5);
+  const q = g.kind === 'verb'
+    ? `${g.tpl} ___ ${n.noun}. <i>(${n.art} ${n.noun} — ${card.ru})</i>`
+    : `${g.w} ___ ${n.noun} <i>(${n.art} ${n.noun} — ${card.ru})</i>`;
+  return {
+    type: 'mc', tag: 'case-drill', q, opts, a: opts.indexOf(correct),
+    expl: `${g.w} всегда + ${CASE_RU[g.c]}${g.ru ? ` (${g.ru})` : ''}; ${n.art} ${n.noun} (${GENDER_RU[n.art]}) → ${correct} ${n.noun}.`,
+  };
+}
+
+// Задание Wechselpräposition: wo? (Dativ) или wohin? (Akkusativ)
+function wechselItem() {
+  const prep = WECHSEL_PREPS[Math.floor(Math.random() * WECHSEL_PREPS.length)];
+  const loc = LOC_NOUNS[Math.floor(Math.random() * LOC_NOUNS.length)];
+  const n = splitNoun(loc);
+  const isWo = Math.random() < 0.5;
+  const c = isWo ? 'dat' : 'akk';
+  const correct = ART_FORM[n.art][c];
+  const opts = artOptions(n.art).sort(() => Math.random() - 0.5);
+  const q = isWo
+    ? `Die Lampe ist ${prep} ___ ${n.noun}. <i>(wo? — где?; ${n.art} ${n.noun})</i>`
+    : `Ich stelle die Lampe ${prep} ___ ${n.noun}. <i>(wohin? — куда?; ${n.art} ${n.noun})</i>`;
+  return {
+    type: 'mc', tag: 'wechsel', q, opts, a: opts.indexOf(correct),
+    expl: `${isWo ? 'wo? (где?) → Датив' : 'wohin? (куда?) → Аккузатив'}: ${prep} ${correct} ${n.noun}. ${GENDER_RU[n.art]}${!isWo && n.art === 'die' ? ' — ж.р. в аккузативе не меняется' : ''}.${(prep === 'in' || prep === 'an') && correct === 'dem' ? ` Разговорное сокращение: ${prep} + dem = ${prep === 'in' ? 'im' : 'am'}.` : ''}`,
+  };
+}
+
+// Свежий дрилл падежей: глаголы/предлоги с падежом + wo/wohin
+function buildCaseDrill(n) {
+  n = n || 10;
+  const items = [];
+  const gov = [...CASE_GOV].sort(() => Math.random() - 0.5);
+  const nouns = nounPool().sort(() => Math.random() - 0.5);
+  const nGov = Math.round(n * 0.6);
+  for (let k = 0; k < nGov && k < gov.length && k < nouns.length; k++) items.push(govItem(gov[k], nouns[k]));
+  while (items.length < n) items.push(wechselItem());
+  items.sort(() => Math.random() - 0.5);
+  return { id: 'casedrill', title: 'Дрилл падежей', items: items.slice(0, n) };
+}
 
 // Словарь: слово учится с артиклем и множественным числом
 const DECKS = [

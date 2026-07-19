@@ -12,7 +12,14 @@ const Store = {
     this.data.errors = this.data.errors || {};   // qId -> {count, unitId, setId, idx}
     this.data.days = this.data.days || [];       // 'YYYY-MM-DD' дни активности
     this.data.myWords = this.data.myWords || []; // личная колода: {de, pl, ru}
+    this.data.aiChat = this.data.aiChat || [];   // история «Разговора с ИИ» [{role, content}]
     return this.data;
+  },
+
+  pushChat(msg) {
+    this.data.aiChat.push(msg);
+    if (this.data.aiChat.length > 60) this.data.aiChat = this.data.aiChat.slice(-60);
+    this.save();
   },
 
   save() { localStorage.setItem(this.KEY, JSON.stringify(this.data)); },

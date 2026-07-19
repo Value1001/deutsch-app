@@ -5,6 +5,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 function findSet(setId) {
   if (setId === 'warmup') return { set: buildWarmup(10), unit: null };
+  if (setId === 'casedrill') return { set: buildCaseDrill(10), unit: null };
   for (const u of UNITS) {
     if (!u.sets) continue;
     for (const s of u.sets) if (s.id === setId) return { set: s, unit: u };
@@ -36,6 +37,7 @@ function route() {
   else if (page === 'progress') renderProgress();
   else if (page === 'settings') renderSettings();
   else if (page === 'writing') arg ? renderWritingTask(arg) : renderWriting();
+  else if (page === 'aichat') renderAiChat();
   else renderHome();
 }
 window.addEventListener('hashchange', route);
@@ -62,7 +64,9 @@ function renderHome() {
       <div class="progressbar"><div style="width:${Math.round(Store.unitProgress(next) * 100)}%"></div></div>
     </div>
     <a class="btn" href="#/quiz/warmup">🔥 Разминка: спряжение и формы (3 мин)</a>
+    <a class="btn" href="#/quiz/casedrill">⚖️ Дрилл падежей (3 мин)</a>
     <a class="btn secondary" href="#/writing">✍️ Письмо с проверкой ИИ</a>
+    <a class="btn secondary" href="#/aichat">💬 Разговор с ИИ</a>
     ${due > 0 ? `<a class="btn secondary" href="#/cards">🃏 Повторить карточки (${due})</a>` : ''}
     ${errCount > 0 ? `<a class="btn ghost" href="#/mistakes">🩹 Работа над ошибками (${errCount})</a>` : ''}
     <p class="sub mt">Юниты 1–4 зачтены по результатам теста 10.06.2026. Твои цели сейчас: аккузатив → отделяемые глаголы → датив.</p>`;
@@ -179,9 +183,9 @@ function norm(s) {
 function finishQuestion(ok, correctText) {
   const item = quiz.items[quiz.i];
   if (ok) quiz.correct++;
-  // разминку не трекаем как ошибки: её задания каждый раз генерируются заново,
+  // генерируемые дриллы не трекаем как ошибки: их задания каждый раз новые,
   // поэтому idx не указывает на стабильный вопрос
-  const trackable = quiz.setId && quiz.setId !== 'warmup';
+  const trackable = quiz.setId && quiz.setId !== 'warmup' && quiz.setId !== 'casedrill';
   const id = item._qId || (trackable ? qId(quiz.i) : null);
   if (id) {
     if (ok) Store.clearError(id);
@@ -260,7 +264,7 @@ function renderQuizDone() {
       <p class="sub">${quiz.correct} из ${quiz.items.length} · ${msg}</p>
       <div class="mt">
         <button class="btn" onclick="startQuiz('${quiz.setId || 'warmup'}')" ${quiz.mistakes || quiz.ai ? 'style="display:none"' : ''}>Ещё раз</button>
-        ${!quiz.ai && !quiz.mistakes && quiz.setId && quiz.setId !== 'warmup' && AI.enabled()
+        ${!quiz.ai && !quiz.mistakes && quiz.setId && quiz.setId !== 'warmup' && quiz.setId !== 'casedrill' && AI.enabled()
           ? `<button class="btn secondary" onclick="startAiQuiz('${quiz.setId}')">🤖 Ещё 5 новых заданий от ИИ</button>` : ''}
         <a class="btn secondary" href="${quiz.unit ? '#/unit/' + quiz.unit.id : '#/home'}">Готово</a>
       </div>
@@ -362,7 +366,12 @@ async function checkWriting(id) {
 function myDeck() {
   return { id: 'my', title: '⭐ Мои слова', cat: 'words', cards: Store.data.myWords };
 }
-function allDecks() { return DECKS.concat([myDeck()]); }
+// Обратная колода: те же фразы, но немецкий → смысл (тренировка понимания)
+function revDeck() {
+  const paar = DECKS.find(d => d.id === 'paar');
+  return { id: 'paar-rev', title: '💬↩️ Фразы: понимание (DE→RU)', cat: 'phrases', rev: true, cards: paar.cards };
+}
+function allDecks() { return DECKS.concat([myDeck(), revDeck()]); }
 
 function deckCard(d) {
   const q = SRS.queue(d).length;
@@ -386,14 +395,15 @@ function renderDecks() {
     ${my.cards.length ? deckCard(my)
       : '<div class="card" style="opacity:.7"><b>⭐ Мои слова</b><br><span class="sub">Пока пусто. Открой колоду с фразами и нажми на любое слово в немецкой фразе — оно появится здесь.</span></div>'}
     <h2>Фразы и грамматика</h2>
-    ${DECKS.filter(d => d.cat === 'phrases').map(deckCard).join('')}`;
+    ${DECKS.filter(d => d.cat === 'phrases').map(deckCard).join('')}
+    ${deckCard(revDeck())}`;
 }
 
 let session = null;
 let cardChat = null;
 
 function startDeck(deckId) {
-  const deck = deckId === 'my' ? myDeck() : DECKS.find(d => d.id === deckId);
+  const deck = deckId === 'my' ? myDeck() : deckId === 'paar-rev' ? revDeck() : DECKS.find(d => d.id === deckId);
   if (!deck || !deck.cards.length) { location.hash = '#/cards'; return; }
   session = { deck, queue: SRS.queue(deck), done: 0 };
   renderCard();
@@ -409,13 +419,14 @@ function renderCard() {
   }
   const { card } = session.queue[0];
   const isCase = session.deck.isCase;
-  const isPhrase = session.deck.id === 'paar';
+  const isPhrase = session.deck.id === 'paar' || session.deck.rev;
+  const rev = session.deck.rev; // обратное направление: немецкий → смысл
   // во фразах каждое слово можно тапнуть и добавить в «Мои слова»
-  const backMain = isPhrase
-    ? card.de.split(' ').map(w =>
-        `<span class="word" data-w="${esc(w).replace(/"/g, '&quot;')}" onclick="event.stopPropagation();addWordEv(this)">${esc(w)}</span>`
-      ).join(' ')
-    : esc(card.de);
+  const tappable = s => s.split(' ').map(w =>
+    `<span class="word" data-w="${esc(w).replace(/"/g, '&quot;')}" onclick="event.stopPropagation();addWordEv(this)">${esc(w)}</span>`
+  ).join(' ');
+  const front = rev ? tappable(card.de) : esc(card.ru);
+  const backMain = rev ? esc(card.ru) : (isPhrase ? tappable(card.de) : esc(card.de));
   const backExtra = card.pl && card.pl !== '—' ? card.pl : '';
   const chips = (card.topics || []).map(t => TOPICS[t]).filter(Boolean).map(t =>
     `<a class="badge" href="#/unit/${t.unit}">📖 ${t.name}</a>`).join(' ');
@@ -427,12 +438,12 @@ function renderCard() {
     </div>
     <p class="sub">${esc(session.deck.title)}</p>
     <div class="flashcard" id="fc" onclick="flipCard()">
-      <div class="front">${esc(card.ru)}</div>
+      <div class="front">${front}</div>
       <div id="fc-back" style="display:none">
         <div class="back">${backMain}</div>
         ${backExtra ? `<div class="extra">${esc(backExtra)}</div>` : ''}
       </div>
-      <div class="hint" id="fc-hint">${isCase ? 'какой падеж? — нажми, чтобы проверить' : 'скажи по-немецки — нажми, чтобы проверить'}</div>
+      <div class="hint" id="fc-hint">${isCase ? 'какой падеж? — нажми, чтобы проверить' : rev ? 'что это значит? — нажми, чтобы проверить' : 'скажи по-немецки — нажми, чтобы проверить'}</div>
     </div>
     <div id="postflip" style="visibility:hidden">
       ${chips ? `<div class="chips">${chips}</div>` : ''}
@@ -467,12 +478,12 @@ function toast(msg) {
   setTimeout(() => { t.innerHTML = ''; }, 2500);
 }
 
-/* --- тап по слову во фразе → в «Мои слова» --- */
-async function addWordEv(el) {
+/* --- тап по слову → в «Мои слова» (из карточки или из чата) --- */
+async function addWordEv(el, context) {
   const raw = el.dataset.w.replace(/[.,!?…«»"’']/g, '').trim();
   if (!raw || el.classList.contains('added')) return;
   if (Store.hasMyWord(raw)) { toast('«' + esc(raw) + '» уже в Моих словах'); return; }
-  const phrase = session.queue[0].card.de;
+  const phrase = context || session.queue[0].card.de;
   el.classList.add('loading');
   let card = { de: raw, pl: 'из фразы: ' + phrase, ru: '(перевод добавится при повторении с ИИ)' };
   if (AI.enabled()) {
@@ -570,6 +581,72 @@ function renderProgress() {
       `<div class="card"><div class="row"><div class="grow">${tagNames[tag] || tag}</div><span class="badge warn">${n} ошиб.</span></div></div>`
     ).join('') + '<a class="btn mt" href="#/mistakes">🩹 Работа над ошибками</a>'
     : '<p class="sub">Пока ошибок нет — или ты их все отработала. So gut! 🎉</p>'}`;
+}
+
+/* ---------- разговор с ИИ ---------- */
+// Немецкие слова в ответах ИИ можно тапнуть → они уходят в «Мои слова»
+function chatTappable(text, mi) {
+  return text.split('\n').map(line => line.split(' ').map(tok =>
+    /[A-Za-zÄÖÜäöüß]{2,}/.test(tok)
+      ? `<span class="word" data-w="${esc(tok).replace(/"/g, '&quot;')}" data-mi="${mi}" onclick="addChatWord(this)">${esc(tok)}</span>`
+      : esc(tok)
+  ).join(' ')).join('<br>');
+}
+
+function addChatWord(el) {
+  const mi = +el.dataset.mi;
+  const ctx = (Store.data.aiChat[mi] || {}).content || '';
+  addWordEv(el, ctx.slice(0, 300));
+}
+
+function renderAiChat() {
+  const msgs = Store.data.aiChat;
+  view.innerHTML = `
+    <a href="#/home" class="sub">← Главная</a>
+    <h1>💬 Разговор с ИИ</h1>
+    ${AI.enabled()
+      ? '<p class="sub">Пиши по-немецки или по-русски. ИИ отвечает простым немецким с подсказками и мягко поправляет ошибки. Нажми на любое немецкое слово в его ответе — оно добавится в ⭐ Мои слова.</p>'
+      : '<div class="feedback bad">Для разговора нужен ключ OpenAI — добавь его в <a href="#/settings">настройках ⚙️</a>.</div>'}
+    <div id="chat-msgs">${msgs.map((m, mi) =>
+      `<div class="chat-msg ${m.role === 'user' ? 'me' : 'ai'}">${m.role === 'user' ? esc(m.content) : chatTappable(m.content, mi)}</div>`).join('')
+      || '<p class="sub center">Начни разговор — например: «Hallo! Wie geht’s?» или спроси по-русски, как что-то сказать.</p>'}</div>
+    <div id="chat-typing"></div>
+    <textarea class="typer mt" id="aichat-input" rows="2" placeholder="Schreib hier… / или по-русски"
+      ${AI.enabled() ? '' : 'disabled'}></textarea>
+    <div class="umlauts">${['ä', 'ö', 'ü', 'ß'].map(c =>
+      `<button onclick="var t=document.getElementById('aichat-input');t.value+='${c}';t.focus()">${c}</button>`).join('')}</div>
+    <button class="btn mt" id="aichat-send" onclick="sendAiChat()" ${AI.enabled() ? '' : 'disabled'}>Отправить</button>
+    ${msgs.length ? '<button class="btn ghost" onclick="if(confirm(\'Очистить историю разговора?\')){Store.data.aiChat=[];Store.save();renderAiChat();}">Очистить историю</button>' : ''}
+    <div id="toast"></div>`;
+  const box = document.getElementById('chat-msgs');
+  box.scrollTop = box.scrollHeight;
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+async function sendAiChat() {
+  const inp = document.getElementById('aichat-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  Store.pushChat({ role: 'user', content: text });
+  Store.touchToday();
+  renderAiChat();
+  document.getElementById('chat-typing').innerHTML = '<div class="chat-msg ai">…</div>';
+  document.getElementById('aichat-send').disabled = true;
+  try {
+    const sys = `Ты — собеседник и преподаватель немецкого для русскоязычной студентки Валентины, уровень A1 (знает презенс, аккузатив, датив, модальные и отделяемые глаголы, императив, учит Perfekt). Партнёр у неё немец, темы её жизни: быт вдвоём, кухня, работа, документы на ПМЖ.
+Правила:
+1. Отвечай КОРОТКО (2–4 предложения) простым немецким уровня A1. После каждой немецкой фразы — русский перевод в скобках.
+2. Если она пишет по-русски «как сказать…» — дай фразу + разбор.
+3. Если в её немецком есть ошибка — сначала коротко поправь (✏️ правильно: …, потому что …), потом продолжи разговор.
+4. Задавай встречный вопрос, чтобы разговор продолжался.
+5. Никакого маркдауна — обычный текст.`;
+    const history = Store.data.aiChat.slice(-12).map(m => ({ role: m.role, content: m.content }));
+    const reply = await AI.chat([{ role: 'system', content: sys }, ...history]);
+    Store.pushChat({ role: 'assistant', content: reply });
+  } catch (e) {
+    Store.pushChat({ role: 'assistant', content: '⚠️ ' + e.message });
+  }
+  renderAiChat();
 }
 
 route();
